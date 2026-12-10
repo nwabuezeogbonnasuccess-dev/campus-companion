@@ -1,0 +1,176 @@
+import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
+
+// The campus map's look: "Midnight and sunrise", dark navy with cream labels.
+// Base data: OpenStreetMap, served free by OpenFreeMap. This is a DRAFT layer:
+// nothing here has been checked on foot yet. Our own verified layer is added on top later.
+
+export const ESUT_CENTER: [number, number] = [7.5372, 6.3052]; // longitude, latitude
+export const ESUT_BOUNDS: [[number, number], [number, number]] = [
+  [7.505, 6.285], // south-west corner (with room around campus)
+  [7.57, 6.325], // north-east corner
+];
+
+const c = {
+  page: "#101B33",
+  ground: "#132140",
+  campus: "#172A50",
+  campusEdge: "#3B5590",
+  green: "#162848", // vegetation stays in the navy family: no green, by design
+  water: "#0B1730",
+  road: "#34497A",
+  roadMajor: "#4A619A",
+  path: "#5C76AE",
+  wall: "#2B4070",
+  label: "#FAF3E6",
+  labelMuted: "#B4BDCF",
+  halo: "#101B33",
+};
+
+// Wider lines as you zoom in.
+const width = (z14: number, z18: number): ExpressionSpecification => [
+  "interpolate",
+  ["exponential", 1.6],
+  ["zoom"],
+  14,
+  z14,
+  18,
+  z18,
+];
+
+const name: ExpressionSpecification = ["coalesce", ["get", "name:en"], ["get", "name"]];
+
+export const campusStyle: StyleSpecification = {
+  version: 8,
+  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  sources: {
+    osm: {
+      type: "vector",
+      url: "https://tiles.openfreemap.org/planet",
+      attribution:
+        '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+    },
+  },
+  layers: [
+    { id: "background", type: "background", paint: { "background-color": c.page } },
+    {
+      id: "landcover",
+      type: "fill",
+      source: "osm",
+      "source-layer": "landcover",
+      paint: { "fill-color": c.green, "fill-opacity": 0.8 },
+    },
+    {
+      id: "campus",
+      type: "fill",
+      source: "osm",
+      "source-layer": "landuse",
+      filter: ["in", ["get", "class"], ["literal", ["university", "college", "school"]]],
+      paint: { "fill-color": c.campus },
+    },
+    {
+      id: "campus-edge",
+      type: "line",
+      source: "osm",
+      "source-layer": "landuse",
+      filter: ["in", ["get", "class"], ["literal", ["university", "college", "school"]]],
+      paint: { "line-color": c.campusEdge, "line-width": 1.2, "line-dasharray": [3, 2] },
+    },
+    {
+      id: "park",
+      type: "fill",
+      source: "osm",
+      "source-layer": "park",
+      paint: { "fill-color": c.green },
+    },
+    {
+      id: "water",
+      type: "fill",
+      source: "osm",
+      "source-layer": "water",
+      paint: { "fill-color": c.water },
+    },
+    {
+      id: "paths",
+      type: "line",
+      source: "osm",
+      "source-layer": "transportation",
+      filter: ["in", ["get", "class"], ["literal", ["path", "track"]]],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.path, "line-width": width(0.8, 3), "line-dasharray": [2, 1.5] },
+    },
+    {
+      id: "roads-minor",
+      type: "line",
+      source: "osm",
+      "source-layer": "transportation",
+      filter: ["in", ["get", "class"], ["literal", ["minor", "service", "tertiary"]]],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.road, "line-width": width(1.5, 10) },
+    },
+    {
+      id: "roads-major",
+      type: "line",
+      source: "osm",
+      "source-layer": "transportation",
+      filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary"]]],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.roadMajor, "line-width": width(2.5, 16) },
+    },
+    {
+      // Soft 3D buildings. Heights come from OpenStreetMap where known (5 m otherwise),
+      // and will come from our own storey counts once fieldwork verifies them.
+      id: "buildings-3d",
+      type: "fill-extrusion",
+      source: "osm",
+      "source-layer": "building",
+      minzoom: 14,
+      filter: ["!=", ["get", "hide_3d"], true],
+      paint: {
+        "fill-extrusion-color": c.wall,
+        "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
+        "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+        "fill-extrusion-opacity": 0.92,
+        "fill-extrusion-vertical-gradient": true,
+      },
+    },
+    {
+      id: "road-names",
+      type: "symbol",
+      source: "osm",
+      "source-layer": "transportation_name",
+      minzoom: 15,
+      layout: {
+        "symbol-placement": "line",
+        "text-field": name,
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 12,
+      },
+      paint: { "text-color": c.labelMuted, "text-halo-color": c.halo, "text-halo-width": 1.5 },
+    },
+    {
+      id: "places",
+      type: "symbol",
+      source: "osm",
+      "source-layer": "poi",
+      minzoom: 15,
+      layout: {
+        "text-field": name,
+        "text-font": ["Noto Sans Bold"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11, 18, 14],
+        "text-max-width": 9,
+        "text-padding": 4,
+        "symbol-sort-key": ["get", "rank"],
+      },
+      paint: { "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.75 },
+    },
+    {
+      id: "town-names",
+      type: "symbol",
+      source: "osm",
+      "source-layer": "place",
+      maxzoom: 16,
+      layout: { "text-field": name, "text-font": ["Noto Sans Bold"], "text-size": 14 },
+      paint: { "text-color": c.labelMuted, "text-halo-color": c.halo, "text-halo-width": 1.5 },
+    },
+  ],
+};
