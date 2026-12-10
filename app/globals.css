@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/*
+  Design tokens: every colour the app uses is named here once.
+  Dark is the default theme. Light is switched on later from Settings
+  by adding data-theme="light" to the <html> element.
+*/
+:root {
+  color-scheme: dark;
+  --page: #101b33;
+  --surface: #1a2a4c;
+  --surface-raised: #22355c;
+  --line: #2e4170;
+  --ink: #faf3e6;
+  --muted: #b4bdcf;
+  --sunrise: #f28c28;
+  --sunrise-ink: #f5a04f;
+  --on-sunrise: #101b33;
+  --sky: #8fb8de;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #faf3e6;
+  --surface: #ffffff;
+  --surface-raised: #f1e8d6;
+  --line: #e0d4bd;
+  --ink: #14213d;
+  --muted: #4a5878;
+  --sunrise: #f28c28;
+  --sunrise-ink: #a8540c;
+  --on-sunrise: #14213d;
+  --sky: #3f7fbf;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-sunrise: var(--sunrise);
+  --color-sunrise-ink: var(--sunrise-ink);
+  --color-on-sunrise: var(--on-sunrise);
+  --color-sky: var(--sky);
+  --font-display: var(--font-bricolage);
+  --font-sans: var(--font-atkinson);
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-atkinson), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sunrise);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* The route in the hero sketch draws itself once when the page opens. */
+.route-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: route-draw 2.2s cubic-bezier(0.65, 0, 0.35, 1) 0.4s forwards;
+}
+
+.route-arrive {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: route-arrive 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 2.5s forwards;
+}
+
+@keyframes route-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes route-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .route-arrive {
+    animation: none;
+    opacity: 1;
+  }
+}

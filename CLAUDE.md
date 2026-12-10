@@ -1,0 +1,54 @@
+@AGENTS.md
+
+# Campus Companion (working name)
+
+A guide to ESUT's Agbani campus for freshers and all students: a detailed interactive map with live walking navigation (the flagship), a freshers' handbook (the second pillar), and four supporting features. Installable web app (PWA). Launch target: mid-October 2027.
+
+The approved product and technical plan lives here: https://claude.ai/artifact/EdniCvEUtfrmnNSZtDLJJR. Follow it. Ask the founder before changing anything it decided.
+
+## Working with the founder
+
+- The founder is a beginner. After each change, explain in plain language what was built and why. Define technical terms the first time they appear.
+- The founder wants to understand the code, not just approve it. Prefer clear, simple code with short comments that say *why*.
+- Never silently replace the founder's three-phase roadmap or cut a feature; propose, then ask.
+
+## Non-negotiable rules
+
+- **Never invent map data.** No path, shortcut, entrance, building position or direction may appear in the real app unless it is verified and approved. Illustrations must be labelled as sketches.
+- **The fun layer never changes the facts.** Animations, Enyioma, Quests and badges sit on top of verified data. They never alter routes or instructions, never delay directions, and switch off on low-end phones and with reduced motion.
+- **Privacy (Nigeria Data Protection Act 2023):** collect the minimum. Location stays on the phone unless the user opts in, and shared routes are anonymised on the phone first. Accounts are open to anyone 13+ (date of birth at sign-up); under-18 profiles are private by default. Anything that relies on consent is for 18+ only.
+- **Independent project:** never use the official ESUT logo; always show "independent student project" where relevant.
+- **Accessibility:** WCAG 2.2 AA. Visible focus, labels for screen readers, large tap targets, respect reduced motion.
+- **Performance:** must work on low-end Android phones over slow 3G. Keep pages light.
+
+## Design
+
+- Dark theme by default (light theme later via `data-theme="light"` on `<html>`).
+- Palette "Midnight and sunrise": all colours are tokens in `app/globals.css`. Never hard-code new colours; never use green, purple or pink.
+- Fonts: Bricolage Grotesque (headlines, `font-display`), Atkinson Hyperlegible Next (body, `font-sans`).
+- Brand name, tagline and core colours live in `lib/brand.ts`. The name is not final: always read it from there.
+- Guide character: Enyioma, a friendly young elephant.
+- Writing voice: a friendly senior student. Sentence case, plain words, no all-caps labels.
+
+## Tech stack
+
+Next.js 16 (App Router, Cache Components, Turbopack), React 19, TypeScript, Tailwind CSS 4, Serwist (`@serwist/turbopack`) for the service worker.
+Planned: MapLibre GL JS (map), on-device routing, MiniSearch, Supabase (Postgres + PostGIS, Auth), Cloudflare R2, Vercel.
+
+This Next.js version is newer than most training data: read `node_modules/next/dist/docs/` before using an API you are unsure of.
+
+## Project layout
+
+- `app/` pages and app-wide files (`layout.tsx`, `globals.css`, `manifest.ts`, `sw.ts` service worker, `~offline` page)
+- `app/serwist/[path]/route.ts` builds and serves the service worker at `/serwist/sw.js`
+- `components/` reusable pieces of the interface
+- `lib/` shared settings and helpers
+- `scripts/generate-icons.mjs` draws the app icons (`npm run icons`)
+
+## Commands
+
+- `npm run dev` start the app for development (service worker off) at http://localhost:3000
+- `npm run build` then `npm run start` run the real production version (service worker on)
+- `npm run typecheck` and `npm run lint` check the code; run both before finishing any change
+
+Note: the browser pane in the Claude app cannot register service workers. Test offline features in Chrome or with Playwright.
