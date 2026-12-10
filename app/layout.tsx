@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque } from "next/font/google";
 import { SerwistProvider } from "@serwist/turbopack/react";
+import { AppNav } from "@/components/AppNav";
 import { brand } from "@/lib/brand";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 // Headlines: bold and characterful. Body text: designed for easy reading.
@@ -47,7 +49,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${bricolage.variable} ${atkinson.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Applies the student's saved theme before anything is drawn. */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {/* Registers the service worker that makes the app installable and offline-ready.
             Switched off during development so old cached files never confuse testing. */}
@@ -56,7 +63,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disable={process.env.NODE_ENV === "development"}
           reloadOnOnline={false}
         >
-          {children}
+          <AppNav />
+          <main className="flex flex-1 flex-col">{children}</main>
         </SerwistProvider>
       </body>
     </html>

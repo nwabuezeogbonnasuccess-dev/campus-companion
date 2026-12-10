@@ -40,9 +40,11 @@ This Next.js version is newer than most training data: read `node_modules/next/d
 ## Project layout
 
 - `app/` pages and app-wide files (`layout.tsx`, `globals.css`, `manifest.ts`, `sw.ts` service worker, `~offline` page)
-- `app/serwist/[path]/route.ts` builds and serves the service worker at `/serwist/sw.js`
-- `components/` reusable pieces of the interface
-- `lib/` shared settings and helpers
+- Tabs: `/` Map (the app opens here), `/freshers`, `/services`, `/help`, `/more`; under More: `/starter-pack`, `/updates`, `/settings`, `/about`
+- `app/serwist/[path]/route.ts` builds the service worker once at build time (inside a `"use cache"` helper, required by Cache Components) and serves it at `/serwist/sw.js`
+- `components/` reusable pieces: `AppNav` (bottom menu on phones, top menu on computers), `PageShell` (title, intro, `BuildNote`, `TopicList`), `ThemeChooser`, `CampusSketch`
+- `lib/` shared settings: `brand.ts` (name, colours), `nav.ts` (menu tabs), `theme.ts` (dark/light/system, applied before first paint)
+- Placeholder pages must stay honest: say what is coming, never show invented content as real
 - `scripts/generate-icons.mjs` draws the app icons (`npm run icons`)
 
 ## Commands
