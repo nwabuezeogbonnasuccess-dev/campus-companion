@@ -1,13 +1,17 @@
 // Builds the service worker (app/sw.ts) and serves it at /serwist/sw.js.
 import { spawnSync } from "node:child_process";
 import { createSerwistRoute } from "@serwist/turbopack";
+import { offlinePages } from "@/lib/offline-pages";
 
-// A version label so phones know when the saved offline page has changed.
+// A version label so phones know when saved pages have changed and must be refreshed.
+// On Vercel it's the commit being deployed; on this computer, the latest Git commit.
 const revision =
-  spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).stdout?.trim() || crypto.randomUUID();
+  process.env.VERCEL_GIT_COMMIT_SHA ||
+  spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).stdout?.trim() ||
+  crypto.randomUUID();
 
 const serwist = createSerwistRoute({
-  additionalPrecacheEntries: [{ url: "/~offline", revision }],
+  additionalPrecacheEntries: offlinePages.map((url) => ({ url, revision })),
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
 });

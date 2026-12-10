@@ -62,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           swUrl="/serwist/sw.js"
           disable={process.env.NODE_ENV === "development"}
           reloadOnOnline={false}
+          cacheOnNavigation
         >
           <AppNav />
           <main className="flex flex-1 flex-col">{children}</main>
