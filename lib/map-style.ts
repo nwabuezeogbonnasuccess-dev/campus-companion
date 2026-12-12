@@ -10,6 +10,9 @@ export const ESUT_BOUNDS: [[number, number], [number, number]] = [
   [7.57, 6.325], // north-east corner
 ];
 
+// Buildings pulled from OpenStreetMap (see scripts/pull-osm-buildings.mjs).
+export const BUILDINGS_URL = "/data/campus-buildings.geojson";
+
 const c = {
   page: "#101B33",
   ground: "#132140",
@@ -20,7 +23,8 @@ const c = {
   road: "#34497A",
   roadMajor: "#4A619A",
   path: "#5C76AE",
-  wall: "#2B4070",
+  wall: "#4A659F", // building roofs; walls come out darker from the light below
+  wallNamed: "#5A78B8",
   label: "#FAF3E6",
   labelMuted: "#B4BDCF",
   halo: "#101B33",
@@ -42,6 +46,8 @@ const name: ExpressionSpecification = ["coalesce", ["get", "name:en"], ["get", "
 export const campusStyle: StyleSpecification = {
   version: 8,
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  // Warm light from the side, so building walls fall into shade and the blocks read as 3D.
+  light: { anchor: "viewport", position: [1.5, 210, 35], color: "#FFE2C2", intensity: 0.55 },
   sources: {
     osm: {
       type: "vector",
@@ -49,6 +55,7 @@ export const campusStyle: StyleSpecification = {
       attribution:
         '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
     },
+    buildings: { type: "geojson", data: BUILDINGS_URL },
   },
   layers: [
     { id: "background", type: "background", paint: { "background-color": c.page } },
@@ -117,19 +124,19 @@ export const campusStyle: StyleSpecification = {
       paint: { "line-color": c.roadMajor, "line-width": width(2.5, 16) },
     },
     {
-      // Soft 3D buildings. Heights come from OpenStreetMap where known (5 m otherwise),
-      // and will come from our own storey counts once fieldwork verifies them.
+      // 3D buildings, read straight from OpenStreetMap by scripts/pull-osm-buildings.mjs
+      // (OpenFreeMap's copy lags weeks behind, so its building layer is not used).
+      // Height: OSM "height", else storeys × 3.5 m, else one storey. Named buildings are lighter.
       id: "buildings-3d",
       type: "fill-extrusion",
-      source: "osm",
-      "source-layer": "building",
+      source: "buildings",
       minzoom: 14,
-      filter: ["!=", ["get", "hide_3d"], true],
+      filter: ["!=", ["geometry-type"], "Point"],
       paint: {
-        "fill-extrusion-color": c.wall,
-        "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
-        "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-        "fill-extrusion-opacity": 0.92,
+        "fill-extrusion-color": ["case", ["to-boolean", ["get", "name"]], c.wallNamed, c.wall],
+        "fill-extrusion-height": ["get", "height"],
+        "fill-extrusion-base": ["get", "base"],
+        "fill-extrusion-opacity": 0.95,
         "fill-extrusion-vertical-gradient": true,
       },
     },
@@ -160,6 +167,22 @@ export const campusStyle: StyleSpecification = {
         "text-max-width": 9,
         "text-padding": 4,
         "symbol-sort-key": ["get", "rank"],
+      },
+      paint: { "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.75 },
+    },
+    {
+      // Names of traced buildings, shown over each one.
+      id: "building-names",
+      type: "symbol",
+      source: "buildings",
+      minzoom: 16,
+      filter: ["==", ["geometry-type"], "Point"],
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 16, 11, 19, 15],
+        "text-max-width": 8,
+        "text-padding": 3,
       },
       paint: { "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.75 },
     },

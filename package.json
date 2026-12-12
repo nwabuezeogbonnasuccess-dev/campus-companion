@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "pull-buildings": "node scripts/pull-osm-buildings.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.89.0",

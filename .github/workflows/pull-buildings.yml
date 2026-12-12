@@ -1,0 +1,39 @@
+# Once a day, read the latest ESUT buildings from OpenStreetMap.
+# If anything changed, save the new file to the repo; Vercel then puts it live.
+# To run it now: GitHub > Actions > "Pull buildings from OpenStreetMap" > Run workflow.
+name: Pull buildings from OpenStreetMap
+
+on:
+  schedule:
+    - cron: "0 5 * * *" # 05:00 UTC = 6 am in Nigeria
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pull-buildings
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pull buildings
+        run: node scripts/pull-osm-buildings.mjs
+      - name: Save if changed
+        run: |
+          if git diff --quiet -- public/data; then
+            echo "No new buildings today."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898315+github-actions[bot]@users.noreply.github.com"
+          git add public/data/campus-buildings.geojson
+          git commit -m "Update buildings from OpenStreetMap"
+          git push
