@@ -6,8 +6,8 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { Box, Compass, Square } from "lucide-react";
 import { campusStyle, ESUT_BOUNDS, ESUT_CENTER } from "@/lib/map-style";
 
-const TILTED = { pitch: 55, bearing: -20, zoom: 16.4 };
-const FLAT = { pitch: 0, bearing: 0, zoom: 16 };
+const TILTED = { pitch: 60, bearing: -20, zoom: 17.1 };
+const FLAT = { pitch: 0, bearing: 0, zoom: 16.7 };
 
 type Status = "loading" | "ready" | "offline" | "unsupported";
 

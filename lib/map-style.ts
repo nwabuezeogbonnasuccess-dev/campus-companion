@@ -23,9 +23,11 @@ const c = {
   road: "#34497A",
   roadMajor: "#4A619A",
   path: "#5C76AE",
-  wall: "#4A659F", // building roofs; walls come out darker from the light below
-  wallNamed: "#5A78B8",
-  wallAi: "#3B5085", // AI-detected outline nobody has checked yet: a step dimmer
+  // Building roofs. Light enough to stand out from the navy ground; the side-light
+  // below shades the walls darker, so each block reads as 3D.
+  wall: "#B9C6E2", // checked in OpenStreetMap, no name yet
+  wallNamed: "#F2E6CF", // named: cream, the brightest
+  wallAi: "#8C9FC9", // AI-detected outline nobody has checked yet: a step dimmer
   label: "#FAF3E6",
   labelMuted: "#B4BDCF",
   halo: "#101B33",
@@ -48,7 +50,7 @@ export const campusStyle: StyleSpecification = {
   version: 8,
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   // Warm light from the side, so building walls fall into shade and the blocks read as 3D.
-  light: { anchor: "viewport", position: [1.5, 210, 35], color: "#FFE2C2", intensity: 0.55 },
+  light: { anchor: "map", position: [1.4, 225, 40], color: "#FFE9D2", intensity: 0.6 },
   sources: {
     osm: {
       type: "vector",

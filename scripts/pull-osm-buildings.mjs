@@ -20,7 +20,11 @@ import { dirname } from "node:path";
 const BBOX = [7.505, 6.285, 7.57, 6.325];
 const OUT = "public/data/campus-buildings.geojson";
 const AI_FILE = "data/open-buildings-esut.geojson";
-const AI_STOREYS = 1; // unknown; shown as one storey until someone counts
+// AI outlines have no height. They are shown as 2 storeys: a GUESS chosen by the founder
+// so the campus reads as 3D. A building's real storey count replaces it once mapped in OSM.
+const AI_STOREYS = 2;
+// AI shapes smaller than this (a kiosk or shed) are left out to keep the map clean.
+const MIN_AI_AREA_M2 = 30;
 const API = "https://api.openstreetmap.org/api/0.6/map.json";
 // OpenStreetMap asks every program to say who it is.
 const USER_AGENT = "campus-companion-map/1.0 (student campus map, one pull per day)";
@@ -107,6 +111,17 @@ function inside([x, y], ring) {
   return hit;
 }
 
+// Area of an outline in square metres (flat-Earth sum, fine at campus size).
+function areaM2(ring) {
+  const kx = 111_320 * Math.cos((ring[0][1] * Math.PI) / 180);
+  const ky = 111_320;
+  let a = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    a += ring[i][0] * kx * ring[i + 1][1] * ky - ring[i + 1][0] * kx * ring[i][1] * ky;
+  }
+  return Math.abs(a / 2);
+}
+
 // The middle of a shape (area-weighted), for placing the building's name.
 function centroid(ring) {
   let a = 0;
@@ -189,6 +204,7 @@ function toFeatures(elements, aiShapes) {
   const osmMiddles = osmOutlines.map(centroid);
   for (const shape of aiShapes) {
     const ring = shape.geometry.coordinates[0];
+    if (areaM2(ring) < MIN_AI_AREA_M2) continue;
     const middle = centroid(ring);
     const taken =
       osmOutlines.some((o) => inside(middle, o)) || osmMiddles.some((m) => inside(m, ring));
