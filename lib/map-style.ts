@@ -25,6 +25,7 @@ const c = {
   path: "#5C76AE",
   wall: "#4A659F", // building roofs; walls come out darker from the light below
   wallNamed: "#5A78B8",
+  wallAi: "#3B5085", // AI-detected outline nobody has checked yet: a step dimmer
   label: "#FAF3E6",
   labelMuted: "#B4BDCF",
   halo: "#101B33",
@@ -55,7 +56,12 @@ export const campusStyle: StyleSpecification = {
       attribution:
         '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
     },
-    buildings: { type: "geojson", data: BUILDINGS_URL },
+    buildings: {
+      type: "geojson",
+      data: BUILDINGS_URL,
+      attribution:
+        'Some building outlines: <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank">Microsoft</a> (ODbL)',
+    },
   },
   layers: [
     { id: "background", type: "background", paint: { "background-color": c.page } },
@@ -126,14 +132,22 @@ export const campusStyle: StyleSpecification = {
     {
       // 3D buildings, read straight from OpenStreetMap by scripts/pull-osm-buildings.mjs
       // (OpenFreeMap's copy lags weeks behind, so its building layer is not used).
-      // Height: OSM "height", else storeys × 3.5 m, else one storey. Named buildings are lighter.
+      // Height: OSM "height", else storeys × 3.5 m, else one storey. Named buildings are lighter;
+      // AI-detected outlines (source "ai", not yet checked) are dimmer.
       id: "buildings-3d",
       type: "fill-extrusion",
       source: "buildings",
       minzoom: 14,
       filter: ["!=", ["geometry-type"], "Point"],
       paint: {
-        "fill-extrusion-color": ["case", ["to-boolean", ["get", "name"]], c.wallNamed, c.wall],
+        "fill-extrusion-color": [
+          "case",
+          ["==", ["get", "source"], "ai"],
+          c.wallAi,
+          ["to-boolean", ["get", "name"]],
+          c.wallNamed,
+          c.wall,
+        ],
         "fill-extrusion-height": ["get", "height"],
         "fill-extrusion-base": ["get", "base"],
         "fill-extrusion-opacity": 0.95,

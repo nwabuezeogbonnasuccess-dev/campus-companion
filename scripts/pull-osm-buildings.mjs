@@ -4,6 +4,10 @@
 // Why: our map service (OpenFreeMap) only refreshes its copy of OpenStreetMap every
 // few weeks. This reads OpenStreetMap directly, so a building traced today shows today.
 //
+// It also mixes in data/open-buildings-esut.geojson: building outlines Microsoft's AI
+// found in satellite photos (see scripts/import-open-buildings.mjs). Those are marked
+// source "ai" (unchecked). Wherever OpenStreetMap has a building, the AI shape is dropped.
+//
 // Run it with:  npm run pull-buildings
 // GitHub also runs it once a day (.github/workflows/pull-buildings.yml).
 //
@@ -15,6 +19,8 @@ import { dirname } from "node:path";
 // Keep in step with ESUT_BOUNDS in lib/map-style.ts: [west, south, east, north].
 const BBOX = [7.505, 6.285, 7.57, 6.325];
 const OUT = "public/data/campus-buildings.geojson";
+const AI_FILE = "data/open-buildings-esut.geojson";
+const AI_STOREYS = 1; // unknown; shown as one storey until someone counts
 const API = "https://api.openstreetmap.org/api/0.6/map.json";
 // OpenStreetMap asks every program to say who it is.
 const USER_AGENT = "campus-companion-map/1.0 (student campus map, one pull per day)";
@@ -91,6 +97,16 @@ function joinRings(lines) {
   return rings;
 }
 
+function inside([x, y], ring) {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
 // The middle of a shape (area-weighted), for placing the building's name.
 function centroid(ring) {
   let a = 0;
@@ -108,7 +124,7 @@ function centroid(ring) {
   return [round(x / (3 * a)), round(y / (3 * a))];
 }
 
-function toFeatures(elements) {
+function toFeatures(elements, aiShapes) {
   const nodes = new Map();
   const ways = new Map();
   for (const el of elements) {
@@ -127,6 +143,7 @@ function toFeatures(elements) {
     buildings.push({
       polygons,
       properties: {
+        source: "osm",
         osm_id: osmId,
         name,
         kind: tags.building === "yes" ? null : tags.building,
@@ -165,6 +182,22 @@ function toFeatures(elements) {
   }
 
   buildings.sort((a, b) => a.properties.osm_id.localeCompare(b.properties.osm_id));
+  const osmCount = buildings.length;
+
+  // AI-detected outlines, except where OpenStreetMap already has that building.
+  const osmOutlines = buildings.flatMap((b) => b.polygons.map((p) => p[0]));
+  const osmMiddles = osmOutlines.map(centroid);
+  for (const shape of aiShapes) {
+    const ring = shape.geometry.coordinates[0];
+    const middle = centroid(ring);
+    const taken =
+      osmOutlines.some((o) => inside(middle, o)) || osmMiddles.some((m) => inside(m, ring));
+    if (taken) continue;
+    buildings.push({
+      polygons: [shape.geometry.coordinates],
+      properties: { source: "ai", name: null, kind: null, storeys: null, height: AI_STOREYS * STOREY_M, base: 0 },
+    });
+  }
 
   const features = [];
   for (const b of buildings) {
@@ -186,20 +219,26 @@ function toFeatures(elements) {
       geometry: { type: "Point", coordinates: centroid(b.polygons[0][0]) },
     });
   }
-  return { features, count: buildings.length, named: buildings.filter((b) => b.properties.name).length };
+  return {
+    features,
+    count: osmCount,
+    ai: buildings.length - osmCount,
+    named: buildings.filter((b) => b.properties.name).length,
+  };
 }
 
 // ---- 3. Save, but only if something changed ----
 
 const elements = await download(BBOX);
-const { features, count, named } = toFeatures(elements);
+const aiShapes = existsSync(AI_FILE) ? JSON.parse(readFileSync(AI_FILE, "utf-8")).features : [];
+const { features, count, ai, named } = toFeatures(elements, aiShapes);
 
 let previous = null;
 if (existsSync(OUT)) previous = JSON.parse(readFileSync(OUT, "utf-8"));
 const before = previous?.metadata?.buildings ?? 0;
 
 if (JSON.stringify(previous?.features) === JSON.stringify(features)) {
-  console.log(`No change: ${count} buildings (${named} named).`);
+  console.log(`No change: ${count} OpenStreetMap buildings (${named} named) + ${ai} AI-detected.`);
   process.exit(0);
 }
 
@@ -213,13 +252,14 @@ if (!force && before >= 10 && count < before / 2) {
 const out = {
   type: "FeatureCollection",
   metadata: {
-    source: "© OpenStreetMap contributors, ODbL",
+    source: "© OpenStreetMap contributors, ODbL; Microsoft Global ML Building Footprints, ODbL",
     updated: new Date().toISOString().slice(0, 10),
     buildings: count,
+    ai_buildings: ai,
     named,
   },
   features,
 };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(out) + "\n");
-console.log(`Saved ${count} buildings (${named} named), was ${before}.`);
+console.log(`Saved ${count} OpenStreetMap buildings (${named} named), was ${before}; plus ${ai} AI-detected.`);
