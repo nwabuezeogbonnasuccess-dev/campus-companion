@@ -60,11 +60,11 @@ body {
   border-radius: 4px;
 }
 
-/* Sheets slide up from the bottom of the map. */
+/* Sheets slide up from the bottom of the map. No fade: on a busy phone a fade
+   can stall halfway and leave the sheet see-through. */
 @keyframes sheet-up {
   from {
     transform: translateY(24px);
-    opacity: 0;
   }
 }
 .sheet-up {
