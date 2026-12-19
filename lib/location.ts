@@ -2,6 +2,7 @@
 // The position is only used on this phone. It is never saved or sent anywhere.
 import { useSyncExternalStore } from "react";
 import type { LngLat } from "@/lib/geo";
+import { createSteady } from "@/lib/steady";
 
 export type Fix = { at: LngLat; accuracy: number }; // accuracy: metres it could be wrong by
 export type LocationState = {
@@ -13,6 +14,7 @@ export type LocationState = {
 const OFF: LocationState = { status: "off", fix: null, facing: null };
 let state = OFF;
 let watch: number | null = null;
+let steady = createSteady();
 const listeners = new Set<() => void>();
 
 function update(next: Partial<LocationState>) {
@@ -25,8 +27,10 @@ function onCompass(event: Event) {
   const e = event as DeviceOrientationEvent & { webkitCompassHeading?: number };
   const facing = e.webkitCompassHeading ?? (e.absolute && e.alpha !== null ? 360 - e.alpha : null);
   if (facing === null) return;
-  const moved = state.facing === null ? 360 : Math.abs(((facing - state.facing + 540) % 360) - 180);
-  if (moved > 6) update({ facing });
+  if (state.facing === null) return update({ facing });
+  const turn = ((facing - state.facing + 540) % 360) - 180;
+  // A compass trembles in the hand: ignore small shakes, and follow big turns smoothly.
+  if (Math.abs(turn) > 10) update({ facing: (state.facing + turn * 0.35 + 360) % 360 });
 }
 
 function startCompass() {
@@ -48,15 +52,22 @@ function start() {
   if (!("geolocation" in navigator)) return update({ status: "unavailable" });
   update({ status: "asking" });
   watch = navigator.geolocation.watchPosition(
-    ({ coords }) =>
-      update({ status: "on", fix: { at: [coords.longitude, coords.latitude], accuracy: coords.accuracy } }),
+    ({ coords, timestamp }) => {
+      const fix = steady({
+        at: [coords.longitude, coords.latitude],
+        accuracy: coords.accuracy,
+        time: timestamp,
+        speed: coords.speed,
+      });
+      if (fix !== state.fix || state.status !== "on") update({ status: "on", fix });
+    },
     (error) => {
       if (error.code === error.PERMISSION_DENIED) {
         stop();
         update({ status: "denied" });
       } else if (!state.fix) update({ status: "unavailable" }); // still trying: a later fix turns it on
     },
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 20_000 },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
   );
   startCompass();
 }
@@ -64,6 +75,7 @@ function start() {
 function stop() {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
   watch = null;
+  steady = createSteady();
   window.removeEventListener("deviceorientation", onCompass);
   window.removeEventListener("deviceorientationabsolute", onCompass);
   update(OFF);
@@ -77,19 +89,34 @@ function subscribe(tell: () => void) {
   };
 }
 
-// Turns GPS on if needed and waits for the first position, or for a clear "no".
+// Turns GPS on if needed and waits for a position, or for a clear "no".
+// The first reading is often poor, so allow a few seconds for a better one.
+const GOOD_M = 25;
+const WAIT_MS = 7000;
 function first(): Promise<Fix | null> {
   if (state.status === "unavailable") stop(); // give it a fresh try
   start();
   return new Promise((resolve) => {
-    let done = () => {};
-    const check = () => {
-      if (state.fix) resolve(state.fix);
-      else if (state.status === "asking") return;
-      else resolve(null);
-      done();
+    let late = false;
+    let leave = () => {};
+    const finish = (fix: Fix | null) => {
+      leave();
+      resolve(fix);
     };
-    done = subscribe(check);
+    const check = () => {
+      const { fix, status } = state;
+      if (fix && (late || fix.accuracy <= GOOD_M)) finish(fix);
+      else if (!fix && status !== "asking") finish(null);
+    };
+    const timer = setTimeout(() => {
+      late = true;
+      check();
+    }, WAIT_MS);
+    const unsubscribe = subscribe(check);
+    leave = () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
     check();
   });
 }
