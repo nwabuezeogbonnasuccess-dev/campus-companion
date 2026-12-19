@@ -7,6 +7,7 @@ export const brand = {
   tagline: "A friend indeed in your time of need.",
   description:
     "Find your way around ESUT Agbani: a detailed campus map, walking directions and a freshers' guide written by students.",
+  contactEmail: "campuscompanion.esut@gmail.com", // the project's own inbox, shown in the app
   colors: {
     page: "#101B33", // the deep navy behind everything (dark theme)
     surface: "#1A2A4C", // cards and panels on the page

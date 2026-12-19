@@ -17,7 +17,7 @@ export const tabs: Tab[] = [
     href: "/more",
     label: "More",
     icon: "more",
-    match: ["/more", "/starter-pack", "/updates", "/settings", "/about"],
+    match: ["/more", "/my-places", "/starter-pack", "/updates", "/settings", "/about"],
   },
 ];
 

@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 
-// The campus map's look: "Midnight and sunrise", dark navy with cream labels.
+// The campus map's look: "Midnight and sunrise", dark navy with cream labels, or cream with navy labels in the light theme.
 // Base data: OpenStreetMap, served free by OpenFreeMap. This is a DRAFT layer:
 // nothing here has been checked on foot yet. Our own verified layer is added on top later.
 
@@ -13,9 +13,9 @@ export const ESUT_BOUNDS: [[number, number], [number, number]] = [
 // Buildings pulled from OpenStreetMap (see scripts/pull-osm-buildings.mjs).
 export const BUILDINGS_URL = "/data/campus-buildings.geojson";
 
-const c = {
+// The map has its own colours for each theme (the page colours live in app/globals.css).
+const dark = {
   page: "#101B33",
-  ground: "#132140",
   campus: "#172A50",
   campusEdge: "#3B5590",
   green: "#162848", // vegetation stays in the navy family: no green, by design
@@ -31,6 +31,32 @@ const c = {
   label: "#FAF3E6",
   labelMuted: "#B4BDCF",
   halo: "#101B33",
+  sunrise: "#F28C28",
+  routeEdge: "#101B33",
+  sky: "#8FB8DE",
+  sun: "#FFE9D2", // the side-light on buildings
+  sunPower: 0.6,
+};
+const light: typeof dark = {
+  page: "#EFE5D2",
+  campus: "#FAF3E6",
+  campusEdge: "#B9A98A",
+  green: "#E9DDC6",
+  water: "#BBD2E8",
+  road: "#FFFFFF",
+  roadMajor: "#FFFFFF",
+  path: "#B59F78",
+  wall: "#C3CEE4",
+  wallNamed: "#8FA6D2",
+  wallAi: "#D5DCEB",
+  label: "#14213D",
+  labelMuted: "#4A5878",
+  halo: "#FAF3E6",
+  sunrise: "#E07A14",
+  routeEdge: "#FFFFFF",
+  sky: "#3F7FBF",
+  sun: "#FFFFFF", // plain white: a warm light turns pale roofs pink
+  sunPower: 0.35,
 };
 
 // Wider lines as you zoom in.
@@ -46,11 +72,39 @@ const width = (z14: number, z18: number): ExpressionSpecification => [
 
 const name: ExpressionSpecification = ["coalesce", ["get", "name:en"], ["get", "name"]];
 
-export const campusStyle: StyleSpecification = {
+// Places, the route and the GPS circle start empty; components/map fills them in.
+const empty = { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } };
+
+// Colour of each building; the selected one (by id) lights up orange.
+export function buildingColour(lightTheme: boolean, selected: string, named: string[]): ExpressionSpecification {
+  const c = lightTheme ? light : dark;
+  return [
+    "case",
+    ["==", ["get", "id"], selected],
+    c.sunrise,
+    ["any", ["to-boolean", ["get", "name"]], ["in", ["get", "id"], ["literal", named]]],
+    c.wallNamed,
+    ["==", ["get", "source"], "ai"],
+    c.wallAi,
+    c.wall,
+  ];
+}
+
+const STOREY_M = 3.5; // the same storey height as scripts/pull-osm-buildings.mjs
+// Height of each building, using floor counts we know (id -> floors) before the file's own value.
+export function buildingHeight(floors: Map<string, number>): ExpressionSpecification {
+  if (!floors.size) return ["get", "height"];
+  const pairs = [...floors].flatMap(([id, n]) => [id, n * STOREY_M]);
+  return ["match", ["get", "id"], ...pairs, ["get", "height"]] as unknown as ExpressionSpecification;
+}
+
+export function campusStyle(lightTheme: boolean): StyleSpecification {
+  const c = lightTheme ? light : dark;
+  return {
   version: 8,
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   // Warm light from the side, so building walls fall into shade and the blocks read as 3D.
-  light: { anchor: "map", position: [1.4, 225, 40], color: "#FFE9D2", intensity: 0.6 },
+  light: { anchor: "map", position: [1.4, 225, 40], color: c.sun, intensity: c.sunPower },
   sources: {
     osm: {
       type: "vector",
@@ -58,6 +112,9 @@ export const campusStyle: StyleSpecification = {
       attribution:
         '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
     },
+    places: empty,
+    route: empty,
+    accuracy: empty,
     buildings: {
       type: "geojson",
       data: BUILDINGS_URL,
@@ -132,6 +189,37 @@ export const campusStyle: StyleSpecification = {
       paint: { "line-color": c.roadMajor, "line-width": width(2.5, 16) },
     },
     {
+      id: "accuracy",
+      type: "fill",
+      source: "accuracy",
+      paint: { "fill-color": c.sky, "fill-opacity": 0.18 },
+    },
+    {
+      id: "route-edge",
+      type: "line",
+      source: "route",
+      filter: ["==", ["get", "part"], "line"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.routeEdge, "line-width": width(7, 15) },
+    },
+    {
+      id: "route",
+      type: "line",
+      source: "route",
+      filter: ["==", ["get", "part"], "line"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": c.sunrise, "line-width": width(4, 9) },
+    },
+    {
+      // The straight hop between a path and a door. Dotted, because nobody has mapped it.
+      id: "route-hop",
+      type: "line",
+      source: "route",
+      filter: ["==", ["get", "part"], "hop"],
+      layout: { "line-cap": "round" },
+      paint: { "line-color": c.sunrise, "line-width": width(2.5, 5), "line-dasharray": [0.1, 2] },
+    },
+    {
       // 3D buildings, read straight from OpenStreetMap by scripts/pull-osm-buildings.mjs
       // (OpenFreeMap's copy lags weeks behind, so its building layer is not used).
       // Height: OSM "height", else storeys × 3.5 m, else one storey. Named buildings are lighter;
@@ -142,14 +230,7 @@ export const campusStyle: StyleSpecification = {
       minzoom: 14,
       filter: ["!=", ["geometry-type"], "Point"],
       paint: {
-        "fill-extrusion-color": [
-          "case",
-          ["==", ["get", "source"], "ai"],
-          c.wallAi,
-          ["to-boolean", ["get", "name"]],
-          c.wallNamed,
-          c.wall,
-        ],
+"fill-extrusion-color": buildingColour(lightTheme, "", []),
         "fill-extrusion-height": ["get", "height"],
         "fill-extrusion-base": ["get", "base"],
         "fill-extrusion-opacity": 0.95,
@@ -171,38 +252,6 @@ export const campusStyle: StyleSpecification = {
       paint: { "text-color": c.labelMuted, "text-halo-color": c.halo, "text-halo-width": 1.5 },
     },
     {
-      id: "places",
-      type: "symbol",
-      source: "osm",
-      "source-layer": "poi",
-      minzoom: 15,
-      layout: {
-        "text-field": name,
-        "text-font": ["Noto Sans Bold"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11, 18, 14],
-        "text-max-width": 9,
-        "text-padding": 4,
-        "symbol-sort-key": ["get", "rank"],
-      },
-      paint: { "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.75 },
-    },
-    {
-      // Names of traced buildings, shown over each one.
-      id: "building-names",
-      type: "symbol",
-      source: "buildings",
-      minzoom: 16,
-      filter: ["==", ["geometry-type"], "Point"],
-      layout: {
-        "text-field": ["get", "name"],
-        "text-font": ["Noto Sans Bold"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 16, 11, 19, 15],
-        "text-max-width": 8,
-        "text-padding": 3,
-      },
-      paint: { "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.75 },
-    },
-    {
       id: "town-names",
       type: "symbol",
       source: "osm",
@@ -211,5 +260,34 @@ export const campusStyle: StyleSpecification = {
       layout: { "text-field": name, "text-font": ["Noto Sans Bold"], "text-size": 14 },
       paint: { "text-color": c.labelMuted, "text-halo-color": c.halo, "text-halo-width": 1.5 },
     },
+    {
+      id: "place-dots",
+      type: "circle",
+      source: "places",
+      minzoom: 14.5,
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 15, 4, 18, 8],
+        "circle-color": ["case", ["==", ["get", "source"], "osm"], c.label, c.sunrise],
+        "circle-stroke-color": c.halo,
+        "circle-stroke-width": 2,
+      },
+    },
+    {
+      id: "place-names",
+      type: "symbol",
+      source: "places",
+      minzoom: 15.5,
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 11, 19, 15],
+        "text-max-width": 9,
+        "text-anchor": "top",
+        "text-offset": [0, 0.8],
+        "text-optional": true,
+      },
+      paint: { "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.75 },
+    },
   ],
-};
+  };
+}

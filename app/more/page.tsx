@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, GraduationCap, Info, Megaphone, Settings, type LucideIcon } from "lucide-react";
+import { ChevronRight, GraduationCap, Info, MapPin, Megaphone, Settings, type LucideIcon } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 
 export const metadata: Metadata = { title: "More" };
 
 const links: { href: string; label: string; detail: string; icon: LucideIcon }[] = [
-  { href: "/starter-pack", label: "Academic starter pack", detail: "Grading, CGPA and registration, explained", icon: GraduationCap },
+  { href: "/my-places", label: "My places", detail: "Buildings you've named and spots you've added", icon: MapPin },
+  { href: "/starter-pack", label: "Academic starter pack", detail: "GPA calculator, timetable and guides", icon: GraduationCap },
   { href: "/updates", label: "Campus updates", detail: "Notices and deadlines, with sources", icon: Megaphone },
-  { href: "/settings", label: "Settings", detail: "Theme and app preferences", icon: Settings },
+  { href: "/settings", label: "Settings", detail: "Theme, text size, voice and offline map", icon: Settings },
   { href: "/about", label: "About this project", detail: "Who we are and what we're building", icon: Info },
 ];
 

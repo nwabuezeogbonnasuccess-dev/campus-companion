@@ -1,120 +1,568 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef, useState } from "react";
-import type { Map as MapLibreMap } from "maplibre-gl";
-import { Box, Compass, Square } from "lucide-react";
-import { campusStyle, ESUT_BOUNDS, ESUT_CENTER } from "@/lib/map-style";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, Marker } from "maplibre-gl";
+import { Box, LocateFixed, School, Search, Square } from "lucide-react";
+import { Button } from "@/components/map/bits";
+import { PlaceForm } from "@/components/map/PlaceForm";
+import { PlaceSheet } from "@/components/map/PlaceSheet";
+import { RoutePanel } from "@/components/map/RoutePanel";
+import { SearchPanel } from "@/components/map/SearchPanel";
+import { Walk } from "@/components/map/Walk";
+import { circle, formatDistance, metresBetween, type LngLat } from "@/lib/geo";
+import { gps, useGps } from "@/lib/location";
+import { buildingColour, buildingHeight, campusStyle, ESUT_BOUNDS, ESUT_CENTER } from "@/lib/map-style";
+import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
+import { placePoint, rememberRecent, usePlaces, type Place } from "@/lib/places";
+import { findRoute, loadNetwork, type Route } from "@/lib/routing";
+import { settings } from "@/lib/settings";
 
 const TILTED = { pitch: 60, bearing: -20, zoom: 17.1 };
 const FLAT = { pitch: 0, bearing: 0, zoom: 16.7 };
 
-type Status = "loading" | "ready" | "offline" | "unsupported";
+type Ready = { map: MapLibreMap; makeMarker: (className: string) => Marker };
+type Trouble = "offline" | "unsupported" | null;
 
-// The interactive campus map. Drag to move, pinch to zoom,
-// two fingers (or right-drag) to tilt and turn.
+// What is open on top of the map. Only one thing at a time.
+type Panel =
+  | { kind: "none" }
+  | { kind: "search"; query: string; choosingStart: boolean }
+  | { kind: "pick"; choosingStart: boolean } // pointing at a spot with the crosshair
+  | { kind: "place"; place: Place }
+  | { kind: "edit"; place: Place }
+  | { kind: "route" }
+  | { kind: "walk"; preview: boolean };
+
+type Start = "me" | { name: string; at: LngLat };
+type Trip = { to: Place; from: Start; route: Route | null; problem: string | null };
+
+const NONE: Panel = { kind: "none" };
+
+// Other pages open the map on something by putting it after the # in the address.
+function readHash() {
+  return window.location.hash;
+}
+function watchHash(tell: () => void) {
+  window.addEventListener("hashchange", tell);
+  return () => window.removeEventListener("hashchange", tell);
+}
+function clearHash() {
+  if (!window.location.hash) return;
+  window.history.replaceState(window.history.state, "", window.location.pathname);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+function panelFromHash(hash: string, places: Place[]): Panel {
+  const [key, ...rest] = hash.slice(1).split("=");
+  let value = rest.join("=");
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    return NONE; // a broken link
+  }
+  if (key === "find") return { kind: "search", query: value, choosingStart: false };
+  if (key === "place") {
+    const place = places.find((p) => p.id === value);
+    return place ? { kind: "place", place } : NONE;
+  }
+  if (key === "at") {
+    const [lng, lat, ...name] = value.split(",");
+    const at: LngLat = [Number(lng), Number(lat)];
+    if (!onCampus(at)) return NONE;
+    const label = name.join(",").slice(0, 80) || "Shared spot";
+    return {
+      kind: "place",
+      place: { id: `shared-${value}`, name: label, category: "other", lng: at[0], lat: at[1], source: "shared" },
+    };
+  }
+  return NONE;
+}
+
+function onCampus([lng, lat]: LngLat): boolean {
+  const [[w, s], [e, n]] = ESUT_BOUNDS;
+  return lng >= w && lng <= e && lat >= s && lat <= n;
+}
+
+const points = (list: Place[]) => ({
+  type: "FeatureCollection" as const,
+  features: list.map((p) => ({
+    type: "Feature" as const,
+    properties: { id: p.id, name: p.name, source: p.source },
+    geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
+  })),
+});
+
+const lines = (parts: ["line" | "hop", LngLat[]][]) => ({
+  type: "FeatureCollection" as const,
+  features: parts
+    .filter(([, line]) => line.length > 1)
+    .map(([part, coordinates]) => ({
+      type: "Feature" as const,
+      properties: { part },
+      geometry: { type: "LineString" as const, coordinates },
+    })),
+});
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const isLight = () => document.documentElement.getAttribute("data-theme") === "light";
+
+// The interactive campus map. Drag to move, pinch to zoom, two fingers to tilt and turn.
 export function CampusMap() {
   const container = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
-  const [status, setStatus] = useState<Status>("loading");
-  const [tilted, setTilted] = useState(true);
+  const [ready, setReady] = useState<Ready | null>(null);
+  const [trouble, setTrouble] = useState<Trouble>(null);
+  const [tilt, setTilt] = useState<boolean | null>(null); // null = as chosen in Settings
+  const [opened, setOpened] = useState<Panel>(NONE);
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const latestPlan = useRef(0);
+
+  const places = usePlaces();
+  const here = useGps();
+  const { view } = settings.use();
+  const tilted = tilt ?? view === "3d";
+  const hash = useSyncExternalStore(watchHash, readHash, () => "");
+  const panel = opened.kind === "none" ? panelFromHash(hash, places) : opened;
+  const me = here.fix && onCampus(here.fix.at) ? here.fix.at : null;
+  const selected = panel.kind === "place" || panel.kind === "edit" ? panel.place : null;
+  const map = ready?.map ?? null;
+
+  function open(next: Panel) {
+    clearHash();
+    setNotice(null);
+    setOpened(next);
+  }
+
+  // ---- Start the map ----
+
+  const tapped = useEffectEvent((event: MapMouseEvent) => {
+    if (panel.kind === "pick" || panel.kind === "walk" || panel.kind === "route" || panel.kind === "edit") return;
+    const m = event.target;
+    const { x, y } = event.point;
+    // Look a little around the finger first: pins are small.
+    const pin = m.queryRenderedFeatures(
+      [
+        [x - 14, y - 14],
+        [x + 14, y + 14],
+      ],
+      { layers: ["place-dots", "place-names"] },
+    )[0];
+    const place = pin && places.find((p) => p.id === pin.properties.id);
+    if (place) return show(place);
+
+    const building = m.queryRenderedFeatures(event.point, { layers: ["buildings-3d"] })[0]?.properties;
+    if (!building) return open(NONE);
+    show(
+      places.find((p) => p.buildingId === building.id) ?? {
+        id: `building-${building.id}`,
+        name: "Unnamed building",
+        category: "building",
+        lng: Number(building.cx),
+        lat: Number(building.cy),
+        source: "unknown",
+        buildingId: String(building.id),
+      },
+    );
+  });
 
   useEffect(() => {
     let cancelled = false;
-    let map: MapLibreMap | null = null;
+    let m: MapLibreMap | null = null;
 
     async function start() {
-      if (!navigator.onLine) {
-        setStatus("offline");
-        return;
-      }
+      if (!navigator.onLine && !(await hasOfflineMap())) return setTrouble("offline");
       // The map library is large, so it only downloads when this tab opens.
-      const maplibregl = await import("maplibre-gl");
+      const gl = await import("maplibre-gl");
       if (cancelled || !container.current) return;
-      maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
-
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      gl.setWorkerUrl("/maplibre-gl-worker.mjs");
       try {
-        map = new maplibregl.Map({
+        m = new gl.Map({
           container: container.current,
-          style: campusStyle,
+          style: campusStyle(isLight()),
           center: ESUT_CENTER,
-          ...TILTED,
+          ...(settings.get().view === "3d" ? TILTED : FLAT),
           minZoom: 14,
           maxZoom: 19.5,
           maxPitch: 70,
           maxBounds: ESUT_BOUNDS,
           attributionControl: { compact: true },
-          fadeDuration: reduceMotion ? 0 : 300,
+          fadeDuration: reducedMotion() ? 0 : 300,
         });
       } catch {
-        setStatus("unsupported"); // very old phones without WebGL
-        return;
+        return setTrouble("unsupported"); // very old phones without WebGL
       }
-      mapRef.current = map;
-      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showZoom: false }), "top-right");
-      map.addControl(
-        new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }),
-        "top-right",
-      );
-      map.on("load", () => {
+      const made = m;
+      made.on("load", () => {
         if (cancelled) return;
-        setStatus("ready");
+        setReady({
+          map: made,
+          makeMarker(className) {
+            const element = document.createElement("div");
+            element.className = className;
+            return new gl.Marker({ element, rotationAlignment: "map", pitchAlignment: "map" });
+          },
+        });
         // Keep the credits folded into the (i) button so they don't cover the map.
         container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+        // Once the map has settled, quietly save the campus for use with no internet.
+        made.once("idle", () => void saveOfflineMap().catch(() => {}));
       });
-      map.on("pitchend", () => map && setTilted(map.getPitch() > 10));
+      made.on("click", (event) => tapped(event));
+      made.on("pitchend", () => setTilt(made.getPitch() > 10));
     }
 
-    start();
+    start().catch(() => !cancelled && setTrouble("offline"));
     return () => {
       cancelled = true;
-      map?.remove();
-      mapRef.current = null;
+      m?.remove();
+      gps.stop();
     };
   }, []);
 
+  // If the student already allowed GPS, show where they are straight away.
+  useEffect(() => {
+    navigator.permissions
+      ?.query({ name: "geolocation" })
+      .then((answer) => answer.state === "granted" && gps.start())
+      .catch(() => {});
+  }, []);
+
+  // ---- Draw on the map ----
+
+  useEffect(() => {
+    if (!map) return;
+    (map.getSource("places") as GeoJSONSource).setData(points(places));
+    const floors = new Map(places.flatMap((p) => (p.buildingId && p.floors ? [[p.buildingId, p.floors]] : [])));
+    map.setPaintProperty("buildings-3d", "fill-extrusion-height", buildingHeight(floors));
+  }, [map, places]);
+
+  const selectedBuilding = selected?.buildingId ?? (panel.kind === "route" ? trip?.to.buildingId : undefined) ?? "";
+  useEffect(() => {
+    if (!map) return;
+    const named = places.flatMap((p) => p.buildingId ?? []);
+    map.setPaintProperty("buildings-3d", "fill-extrusion-color", buildingColour(isLight(), selectedBuilding, named));
+  }, [map, places, selectedBuilding]);
+
+  const route = trip?.route ?? null;
+  useEffect(() => {
+    if (!map) return;
+    const parts: ["line" | "hop", LngLat[]][] = route
+      ? [["hop", route.before], ["line", route.line], ["hop", route.after]]
+      : [];
+    (map.getSource("route") as GeoJSONSource).setData(lines(parts));
+    // See-through buildings, so they never hide the way.
+    map.setPaintProperty("buildings-3d", "fill-extrusion-opacity", route ? 0.6 : 0.95);
+  }, [map, route]);
+
+  // A ring on the chosen place or destination, when it isn't a building that lights up.
+  const ringAt = route ? route.steps[route.steps.length - 1].point : selected && !selected.buildingId ? placePoint(selected) : null;
+  const [ringLng, ringLat] = ringAt ?? [null, null];
+  useEffect(() => {
+    if (!ready || ringLng === null || ringLat === null) return;
+    const ring = ready.makeMarker("route-end").setLngLat([ringLng, ringLat]).addTo(ready.map);
+    return () => {
+      ring.remove();
+    };
+  }, [ready, ringLng, ringLat]);
+
+  // The blue dot, its beam, and the circle of doubt around it.
+  const hideMe = panel.kind === "walk" && panel.preview;
+  useEffect(() => {
+    if (!ready || hideMe) return;
+    const dot = ready.makeMarker("me-dot");
+    const source = ready.map.getSource("accuracy") as GeoJSONSource;
+    let shown = false;
+    const draw = () => {
+      const { fix, facing } = gps.get();
+      if (!fix) {
+        dot.remove();
+        shown = false;
+        source.setData(lines([]));
+        return;
+      }
+      dot.setLngLat(fix.at);
+      if (facing !== null) {
+        dot.getElement().dataset.facing = "true";
+        dot.setRotation(facing);
+      }
+      if (!shown) dot.addTo(ready.map);
+      shown = true;
+      source.setData({
+        type: "Feature",
+        properties: {},
+        geometry: { type: "Polygon", coordinates: [circle(fix.at, Math.min(fix.accuracy, 200))] },
+      });
+    };
+    draw();
+    const stop = gps.subscribe(draw);
+    return () => {
+      stop();
+      dot.remove();
+      // After the map itself is gone there is nothing left to clear.
+      if (ready.map.getStyle()) source.setData(lines([]));
+    };
+  }, [ready, hideMe]);
+
+  // ---- Moving the camera ----
+
+  function flyTo(at: LngLat, zoom = 17.6) {
+    if (!map) return;
+    // On phones the sheet covers the bottom half, so aim for the space above it.
+    const lift = window.innerWidth < 1024 ? -map.getContainer().clientHeight * 0.2 : 0;
+    map.easeTo({ center: at, zoom: Math.max(map.getZoom(), zoom), offset: [0, lift], duration: 800 });
+  }
+
+  const focus = useEffectEvent((place: Place) => flyTo([place.lng, place.lat]));
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (map && selectedId && selected) focus(selected);
+    // Only when a different place is chosen, not on every redraw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, selectedId]);
+
+  function show(place: Place) {
+    open({ kind: "place", place });
+    if (place.source !== "unknown" && place.source !== "shared") rememberRecent(place.id);
+  }
+
+  async function locate() {
+    setNotice(null);
+    const fix = await gps.first();
+    if (!fix) return setNotice(noGps());
+    if (onCampus(fix.at)) return flyTo(fix.at, 17.8);
+    setNotice(`You're ${formatDistance(metresBetween(fix.at, ESUT_CENTER))} from campus, so you're off this map.`);
+  }
+
   function toggleView() {
-    const map = mapRef.current;
     if (!map) return;
     const next = !tilted;
-    setTilted(next);
-    map.easeTo({ ...(next ? TILTED : FLAT), center: map.getCenter(), duration: 900 });
+    setTilt(next);
+    map.easeTo({ pitch: next ? TILTED.pitch : 0, bearing: next ? map.getBearing() || TILTED.bearing : 0, duration: 900 });
   }
 
   function resetView() {
-    mapRef.current?.easeTo({ ...(tilted ? TILTED : FLAT), center: ESUT_CENTER, duration: 900 });
+    map?.easeTo({ ...(tilted ? TILTED : FLAT), center: ESUT_CENTER, duration: 900 });
   }
+
+  // ---- Directions ----
+
+  async function plan(to: Place, from: Start, keepPanel = false) {
+    const id = ++latestPlan.current; // if they ask for something else meanwhile, drop this answer
+    setTrip({ to, from, route: null, problem: null });
+    if (!keepPanel) open({ kind: "route" });
+    const finish = (result: { route: Route } | { problem: string }) => {
+      if (id !== latestPlan.current) return;
+      setTrip({ to, from, route: null, problem: null, ...result });
+      if ("route" in result) showWhole(result.route);
+    };
+
+    let start: LngLat;
+    if (from === "me") {
+      const fix = await gps.first();
+      if (!fix) return finish({ problem: `${noGps()} You can choose a starting point instead.` });
+      if (!onCampus(fix.at)) {
+        const away = formatDistance(metresBetween(fix.at, ESUT_CENTER));
+        return finish({ problem: `You're ${away} from campus. Choose a starting point on campus to see the way.` });
+      }
+      start = fix.at;
+    } else start = from.at;
+
+    try {
+      const network = await loadNetwork();
+      finish({ route: findRoute(network, start, placePoint(to), to.name) });
+    } catch {
+      finish({ problem: "The walking paths couldn't load. Check your internet and try again." });
+    }
+  }
+
+  function showWhole(r: Route) {
+    if (!map) return;
+    const all = [...r.before, ...r.line, ...r.after];
+    const lngs = all.map((p) => p[0]);
+    const lats = all.map((p) => p[1]);
+    const phone = window.innerWidth < 1024;
+    const h = map.getContainer().clientHeight;
+    map.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      {
+        padding: phone ? { top: 70, bottom: h * 0.62 + 10, left: 40, right: 40 } : { top: 60, bottom: 60, left: 440, right: 90 },
+        maxZoom: 18,
+        pitch: 0, // straight down: the whole way is easiest to read flat
+        bearing: 0,
+        duration: 900,
+      },
+    );
+  }
+
+  async function reroute(from: LngLat) {
+    if (!trip) return;
+    try {
+      const next = findRoute(await loadNetwork(), from, placePoint(trip.to), trip.to.name);
+      setTrip({ ...trip, route: next });
+    } catch {
+      // Keep the old line rather than show nothing.
+    }
+  }
+
+  function endTrip() {
+    latestPlan.current++;
+    const to = trip?.to;
+    setTrip(null);
+    open(to ? { kind: "place", place: to } : NONE);
+    map?.easeTo({ pitch: tilted ? TILTED.pitch : 0, duration: 600 });
+  }
+
+  function chooseSpot(choosingStart: boolean) {
+    if (!map) return;
+    const { lng, lat } = map.getCenter();
+    const at: LngLat = [lng, lat];
+    if (choosingStart && trip) return void plan(trip.to, { name: "Point on the map", at });
+    open({
+      kind: "edit",
+      place: { id: "new", name: "", category: "other", lng, lat, source: "unknown" },
+    });
+  }
+
+  const makeWalker = useCallback(() => ready!.makeMarker("me-dot"), [ready]);
+  const clear = panel.kind === "none" || panel.kind === "place";
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-page">
       {/* Inline style because the map library's own CSS would override a class here. */}
-      <div ref={container} style={{ position: "absolute", inset: 0 }} aria-label="Map of ESUT Agbani campus" role="region" />
+      <div
+        ref={container}
+        style={{ position: "absolute", inset: 0 }}
+        aria-label="Map of ESUT Agbani campus"
+        role="region"
+      />
 
-      {/* Honest label: this map is OpenStreetMap data nobody on our team has checked yet. */}
-      <p className="pointer-events-none absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 flex items-center gap-2 rounded-full bg-page/90 px-3.5 py-2 text-sm font-semibold shadow-lg backdrop-blur">
-        <span aria-hidden className="size-2 rounded-full bg-sunrise" />
-        Draft map, not yet checked on foot
-      </p>
+      {clear ? (
+        <div className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 lg:right-auto lg:left-4 lg:w-96">
+          <button
+            type="button"
+            onClick={() => open({ kind: "search", query: "", choosingStart: false })}
+            className="flex min-h-13 w-full items-center gap-3 rounded-full bg-surface px-5 text-left text-lg text-muted shadow-xl ring-1 ring-line"
+          >
+            <Search aria-hidden size={20} className="text-sunrise-ink" />
+            Search places
+          </button>
+          {/* Honest label: nobody on our team has checked this map yet. */}
+          <p className="pointer-events-none mt-2 ml-2 inline-flex items-center gap-2 rounded-full bg-page/90 px-3 py-1.5 text-sm font-semibold">
+            <span aria-hidden className="size-2 rounded-full bg-sunrise" />
+            Draft map, not yet checked on foot
+          </p>
+          {notice ? (
+            <p role="status" className="mt-2 rounded-2xl bg-surface px-4 py-3 shadow-xl ring-1 ring-line">
+              {notice}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
-      <div className="absolute bottom-12 left-3 flex flex-col gap-2">
-        <MapButton onClick={toggleView} label={tilted ? "Switch to flat map" : "Switch to 3D map"}>
-          {tilted ? <Square aria-hidden size={20} /> : <Box aria-hidden size={20} />}
-          <span>{tilted ? "2D" : "3D"}</span>
-        </MapButton>
-        <MapButton onClick={resetView} label="Back to campus centre">
-          <Compass aria-hidden size={20} />
-          <span>Campus</span>
-        </MapButton>
-      </div>
+      {clear && map ? (
+        <div className={`absolute right-3 z-10 flex flex-col gap-2 ${selected ? "top-32 lg:top-auto lg:bottom-12" : "bottom-12"}`}>
+          <MapButton onClick={toggleView} label={tilted ? "Switch to flat map" : "Switch to 3D map"}>
+            {tilted ? <Square aria-hidden size={20} /> : <Box aria-hidden size={20} />}
+          </MapButton>
+          <MapButton onClick={resetView} label="Back to campus centre">
+            <School aria-hidden size={20} />
+          </MapButton>
+          <MapButton onClick={locate} label="Show where I am" busy={here.status === "asking"}>
+            <LocateFixed aria-hidden size={20} className={me ? "text-sunrise-ink" : ""} />
+          </MapButton>
+        </div>
+      ) : null}
 
-      {status !== "ready" ? (
+      {panel.kind === "search" ? (
+        <SearchPanel
+          key={panel.query}
+          places={places}
+          me={me}
+          start={panel.query}
+          choosingStart={panel.choosingStart}
+          onPick={(place) => {
+            if (panel.choosingStart && trip) void plan(trip.to, { name: place.name, at: placePoint(place) });
+            else show(place);
+          }}
+          onMe={() => trip && void plan(trip.to, "me")}
+          onMap={() => open({ kind: "pick", choosingStart: panel.choosingStart })}
+          onClose={() => open(panel.choosingStart ? { kind: "route" } : NONE)}
+        />
+      ) : null}
+
+      {panel.kind === "pick" ? (
+        <>
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+            <span className="route-end" />
+          </div>
+          <div className="absolute inset-x-0 bottom-0 z-20 rounded-t-3xl bg-page px-5 py-5 shadow-2xl ring-1 ring-line lg:right-auto lg:bottom-4 lg:left-4 lg:w-96 lg:rounded-3xl">
+            <p className="font-semibold">Move the map until the ring is on the right spot.</p>
+            <div className="mt-4 flex gap-2">
+              <Button look="main" className="flex-1" onClick={() => chooseSpot(panel.choosingStart)}>
+                {panel.choosingStart ? "Start from here" : "Add a place here"}
+              </Button>
+              <Button onClick={() => open(panel.choosingStart ? { kind: "route" } : NONE)}>Cancel</Button>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {panel.kind === "place" ? (
+        <PlaceSheet
+          key={panel.place.id}
+          place={panel.place}
+          me={me}
+          onDirections={() => void plan(panel.place, "me")}
+          onEdit={() => open({ kind: "edit", place: panel.place })}
+          onClose={() => open(NONE)}
+        />
+      ) : null}
+
+      {panel.kind === "edit" ? (
+        <PlaceForm
+          key={panel.place.id}
+          place={panel.place}
+          onSaved={(place) => open(place ? { kind: "place", place } : NONE)}
+          onClose={() => open(NONE)}
+        />
+      ) : null}
+
+      {panel.kind === "route" && trip ? (
+        <RoutePanel
+          from={trip.from === "me" ? "My location" : trip.from.name}
+          to={trip.to.name}
+          route={trip.route}
+          problem={trip.problem}
+          canStart={trip.from === "me"}
+          onChangeStart={() => open({ kind: "search", query: "", choosingStart: true })}
+          onStart={() => open({ kind: "walk", preview: false })}
+          onPreview={() => open({ kind: "walk", preview: true })}
+          onClose={endTrip}
+        />
+      ) : null}
+
+      {panel.kind === "walk" && ready && trip?.route ? (
+        <Walk
+          map={ready.map}
+          makeMarker={makeWalker}
+          route={trip.route}
+          destination={trip.to.name}
+          preview={panel.preview}
+          onReroute={(from) => void reroute(from)}
+          onEnd={endTrip}
+        />
+      ) : null}
+
+      {!ready ? (
         <div className="absolute inset-0 grid place-items-center bg-page/80 px-8 text-center">
-          <p className="max-w-[30ch] text-lg text-muted">
-            {status === "loading" && "Loading the campus map…"}
-            {status === "offline" &&
-              "The map needs internet for now. Saving it for offline use comes with the full map. The rest of the app works offline."}
-            {status === "unsupported" && "This phone can't show the 3D map. A simpler map for older phones is planned."}
+          <p role="status" className="max-w-[30ch] text-lg text-muted">
+            {trouble === null && "Loading the campus map…"}
+            {trouble === "offline" &&
+              "The map needs internet the first time. After that it's saved on your phone. The rest of the app works offline."}
+            {trouble === "unsupported" && "This phone can't show the 3D map. A simpler map for older phones is planned."}
           </p>
         </div>
       ) : null}
@@ -122,14 +570,31 @@ export function CampusMap() {
   );
 }
 
-function MapButton({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
+function noGps(): string {
+  return gps.get().status === "denied"
+    ? "Location is turned off for this app. Allow it in your browser's site settings."
+    : "Your phone couldn't find where you are. Check that location is on, and try again outside.";
+}
+
+function MapButton({
+  onClick,
+  label,
+  busy = false,
+  children,
+}: {
+  onClick: () => void;
+  label: string;
+  busy?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-busy={busy}
       title={label}
-      className="flex min-h-12 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-ink shadow-lg ring-1 ring-line active:bg-surface-raised"
+      className={`grid size-12 place-items-center rounded-full bg-surface text-ink shadow-lg ring-1 ring-line active:bg-surface-raised ${busy ? "animate-pulse" : ""}`}
     >
       {children}
     </button>

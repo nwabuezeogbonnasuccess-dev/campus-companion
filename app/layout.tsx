@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque } from "next/font/google";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import { AppNav } from "@/components/AppNav";
+import { AppUpdates } from "@/components/AppUpdates";
 import { brand } from "@/lib/brand";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
@@ -64,6 +65,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           reloadOnOnline={false}
           cacheOnNavigation
         >
+          <AppUpdates />
           <AppNav />
           <main className="flex flex-1 flex-col">{children}</main>
         </SerwistProvider>

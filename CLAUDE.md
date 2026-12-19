@@ -15,6 +15,7 @@ The approved product and technical plan lives here: https://claude.ai/artifact/E
 ## Non-negotiable rules
 
 - **Never invent map data.** No path, shortcut, entrance, building position or direction may appear in the real app unless it is verified and approved. Illustrations must be labelled as sketches.
+- **Draft routes (founder's decision, Dec 2026):** directions run on unverified OpenStreetMap paths, always labelled "Draft route". Keep that label, and the dotted line for unmapped hops, until a route is checked on foot.
 - **The fun layer never changes the facts.** Animations, Enyioma, Quests and badges sit on top of verified data. They never alter routes or instructions, never delay directions, and switch off on low-end phones and with reduced motion.
 - **Privacy (Nigeria Data Protection Act 2023):** collect the minimum. Location stays on the phone unless the user opts in, and shared routes are anonymised on the phone first. Accounts are open to anyone 13+ (date of birth at sign-up); under-18 profiles are private by default. Anything that relies on consent is for 18+ only.
 - **Independent project:** never use the official ESUT logo; always show "independent student project" where relevant.
@@ -23,7 +24,7 @@ The approved product and technical plan lives here: https://claude.ai/artifact/E
 
 ## Design
 
-- Dark theme by default (light theme later via `data-theme="light"` on `<html>`).
+- Dark theme by default; light via `data-theme="light"` on `<html>`. The map has its own colours for both in `lib/map-style.ts`.
 - Palette "Midnight and sunrise": all colours are tokens in `app/globals.css`. Never hard-code new colours; never use green, purple or pink.
 - Fonts: Bricolage Grotesque (headlines, `font-display`), Atkinson Hyperlegible Next (body, `font-sans`).
 - Brand name, tagline and core colours live in `lib/brand.ts`. The name is not final: always read it from there.
@@ -33,18 +34,26 @@ The approved product and technical plan lives here: https://claude.ai/artifact/E
 ## Tech stack
 
 Next.js 16 (App Router, Cache Components, Turbopack), React 19, TypeScript, Tailwind CSS 4, Serwist (`@serwist/turbopack`) for the service worker.
-Planned: MapLibre GL JS (map), on-device routing, MiniSearch, Supabase (Postgres + PostGIS, Auth), Cloudflare R2, Vercel.
+MapLibre GL JS draws the map.
+Planned: Supabase (Postgres + PostGIS, Auth), Cloudflare R2, Vercel.
 
 This Next.js version is newer than most training data: read `node_modules/next/dist/docs/` before using an API you are unsure of.
 
 ## Project layout
 
 - `app/` pages and app-wide files (`layout.tsx`, `globals.css`, `manifest.ts`, `sw.ts` service worker, `~offline` page)
-- Tabs: `/` Map (the app opens here), `/freshers`, `/services`, `/help`, `/more`; under More: `/starter-pack`, `/updates`, `/settings`, `/about`
+- Tabs: `/` Map (the app opens here), `/freshers`, `/services`, `/help`, `/more`; under More: `/my-places`, `/starter-pack` (with `/gpa`, `/timetable`), `/updates`, `/settings`, `/about`
 - `app/serwist/[path]/route.ts` builds the service worker once at build time (inside a `"use cache"` helper, required by Cache Components) and serves it at `/serwist/sw.js`
-- `components/` reusable pieces: `AppNav` (bottom menu on phones, top menu on computers), `PageShell` (title, intro, `BuildNote`, `TopicList`), `ThemeChooser`, `CampusMap` (MapLibre 6, loaded only on the Map tab)
+- `content/` what the team writes, kept apart from code: `places.ts` (our verified places), `guides.ts` (Freshers' and starter-pack guides; no `sections` = shown as "being written" with its questions), `answers.ts` (Help desk), `updates.ts` (notices with sources, app changes). New information goes here; no code change needed
+- `lib/places.ts` merges three sources: the student's own places (phone only), `content/places.ts`, and `public/data/osm-places.json`. `lib/search.ts` typo-tolerant offline search
+- `lib/routing.ts` offline walking directions (Dijkstra over `public/data/campus-paths.json`), turn steps, progress along a route. `lib/location.ts` one shared GPS watcher. `components/map/Walk.tsx` live guidance: voice, rerouting after three fixes off the line, screen wake lock, preview walk
+- `components/map/` the map's panels; `components/CampusMap.tsx` owns the map and which panel is open. Other pages open the map with `/#place=id`, `/#find=words` or `/#at=lng,lat,name`
+- `lib/store.ts` everything remembered on the phone (`createStore`), never sent anywhere
+- `lib/offline-map.ts` saves campus tiles (about 540 KB) to the `campus-map` cache; `app/sw.ts` serves map requests from it first
+- `components/AppUpdates.tsx` checks for a new version when the student returns; reloads by itself only at the start of a visit, otherwise shows a button
+- `components/` other reusable pieces: `AppNav` (bottom menu on phones, top menu on computers), `PageShell` (title, intro, `BuildNote`), `ThemeChooser`, `CampusMap` (MapLibre 6, loaded only on the Map tab)
 - Map: base data is OpenStreetMap via OpenFreeMap (free, no key), styled in `lib/map-style.ts`. It is labelled a draft until our verified layer exists. MapLibre 6 needs its worker as a separate file: `scripts/copy-map-worker.mjs` copies it to `public/` before every dev and build (git-ignored). Its CSS overrides classes on the map container, so position that with inline styles
-- 3D buildings do not come from OpenFreeMap (its copy lags OSM by weeks). `npm run pull-buildings` (`scripts/pull-osm-buildings.mjs`) reads every building in `ESUT_BOUNDS` straight from the OSM API into `public/data/campus-buildings.geojson` (polygons + a label point per named building; height = OSM `height`, else storeys × 3.5 m, else one storey). It refuses to save if the count halves (`--force` overrides). GitHub Actions runs it daily (`.github/workflows/pull-buildings.yml`) and commits changes, which Vercel deploys. Keep its BBOX in step with `ESUT_BOUNDS`. It also merges `data/open-buildings-esut.geojson`: 634 unchecked AI-detected outlines from Microsoft Global ML Building Footprints (ODbL, credited in the map attribution), made by the one-off `scripts/import-open-buildings.mjs` (campus outline + 120 m). They get `source: "ai"`, a guessed 2 storeys (founder's choice, Dec 2026), a dimmer colour, shapes under 30 m² hidden, and are dropped wherever an OSM building overlaps. Never add Google Maps data (its terms forbid copying). Serwist precaches everything in `public/` already: never list a public file again in `additionalPrecacheEntries` (duplicate entries crash the service worker)
+- 3D buildings do not come from OpenFreeMap (its copy lags OSM by weeks). `npm run pull-buildings` (`scripts/pull-osm-buildings.mjs`) reads every building in `ESUT_BOUNDS` straight from the OSM API into `public/data/campus-buildings.geojson` (each with a steady `id` and centre; the same run also writes `campus-paths.json` and `osm-places.json`; height = OSM `height`, else storeys × 3.5 m, else one storey). It refuses to save if the count halves (`--force` overrides). GitHub Actions runs it daily (`.github/workflows/pull-buildings.yml`) and commits changes, which Vercel deploys. Keep its BBOX in step with `ESUT_BOUNDS`. It also merges `data/open-buildings-esut.geojson`: 634 unchecked AI-detected outlines from Microsoft Global ML Building Footprints (ODbL, credited in the map attribution), made by the one-off `scripts/import-open-buildings.mjs` (campus outline + 120 m). They get `source: "ai"`, a guessed 2 storeys (founder's choice, Dec 2026), a dimmer colour, shapes under 30 m² hidden, and are dropped wherever an OSM building overlaps. Never add Google Maps data (its terms forbid copying). Serwist precaches everything in `public/` already: never list a public file again in `additionalPrecacheEntries` (duplicate entries crash the service worker)
 - `lib/` shared settings: `brand.ts` (name, colours), `nav.ts` (menu tabs), `theme.ts` (dark/light/system, applied before first paint)
 - Placeholder pages must stay honest: say what is coming, never show invented content as real
 - `scripts/generate-icons.mjs` draws the app icons (`npm run icons`)
