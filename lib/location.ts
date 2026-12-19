@@ -2,6 +2,7 @@
 // The position is only used on this phone. It is never saved or sent anywhere.
 import { useSyncExternalStore } from "react";
 import type { LngLat } from "@/lib/geo";
+import { createMotion } from "@/lib/motion";
 import { createSteady } from "@/lib/steady";
 
 export type Fix = { at: LngLat; accuracy: number }; // accuracy: metres it could be wrong by
@@ -15,6 +16,7 @@ const OFF: LocationState = { status: "off", fix: null, facing: null };
 let state = OFF;
 let watch: number | null = null;
 let steady = createSteady();
+let motion = createMotion();
 const listeners = new Set<() => void>();
 
 function update(next: Partial<LocationState>) {
@@ -33,17 +35,28 @@ function onCompass(event: Event) {
   if (Math.abs(turn) > 10) update({ facing: (state.facing + turn * 0.35 + 360) % 360 });
 }
 
-function startCompass() {
+// Tells standing from walking, so the dot can lock in place (see lib/motion.ts).
+function onMotion({ accelerationIncludingGravity: a, timeStamp }: DeviceMotionEvent) {
+  if (a?.x == null || a.y == null || a.z == null) return;
+  motion.read(Math.hypot(a.x, a.y, a.z), timeStamp);
+}
+
+function startSensors() {
   if (typeof DeviceOrientationEvent === "undefined") return;
   // iPhones ask the student first; Android doesn't.
   const iphone = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
   if (iphone.requestPermission) {
     iphone
       .requestPermission()
-      .then((answer) => answer === "granted" && window.addEventListener("deviceorientation", onCompass))
-      .catch(() => {}); // no compass: the dot simply has no beam
+      .then((answer) => {
+        if (answer !== "granted" || watch === null) return;
+        window.addEventListener("deviceorientation", onCompass);
+        window.addEventListener("devicemotion", onMotion);
+      })
+      .catch(() => {}); // no sensors: the dot has no beam, and steadies itself from GPS alone
   } else {
     window.addEventListener("deviceorientationabsolute", onCompass);
+    window.addEventListener("devicemotion", onMotion);
   }
 }
 
@@ -58,6 +71,7 @@ function start() {
         accuracy: coords.accuracy,
         time: timestamp,
         speed: coords.speed,
+        moving: motion.moving(),
       });
       if (fix !== state.fix || state.status !== "on") update({ status: "on", fix });
     },
@@ -69,13 +83,15 @@ function start() {
     },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
   );
-  startCompass();
+  startSensors();
 }
 
 function stop() {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
   watch = null;
   steady = createSteady();
+  motion = createMotion();
+  window.removeEventListener("devicemotion", onMotion);
   window.removeEventListener("deviceorientation", onCompass);
   window.removeEventListener("deviceorientationabsolute", onCompass);
   update(OFF);

@@ -47,6 +47,7 @@ This Next.js version is newer than most training data: read `node_modules/next/d
 - `content/` what the team writes, kept apart from code: `places.ts` (our verified places), `guides.ts` (Freshers' and starter-pack guides; no `sections` = shown as "being written" with its questions), `answers.ts` (Help desk), `updates.ts` (notices with sources, app changes). New information goes here; no code change needed
 - `lib/places.ts` merges three sources: the student's own places (phone only), `content/places.ts`, and `public/data/osm-places.json`. `lib/search.ts` typo-tolerant offline search
 - `lib/routing.ts` offline walking directions (Dijkstra over `public/data/campus-paths.json`), turn steps, progress along a route. `lib/location.ts` one shared GPS watcher. `components/map/Walk.tsx` live guidance: voice, rerouting after three fixes off the line, screen wake lock, preview walk
+- `lib/steady.ts` steadies the GPS dot and locks it while standing still; `lib/motion.ts` reads the movement sensor to tell standing from walking. Never show raw GPS readings.
 - `components/map/` the map's panels; `components/CampusMap.tsx` owns the map and which panel is open. Other pages open the map with `/#place=id`, `/#find=words` or `/#at=lng,lat,name`
 - `lib/store.ts` everything remembered on the phone (`createStore`), never sent anywhere
 - `lib/offline-map.ts` saves campus tiles (about 540 KB) to the `campus-map` cache; `app/sw.ts` serves map requests from it first
