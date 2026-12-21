@@ -75,12 +75,12 @@ const name: ExpressionSpecification = ["coalesce", ["get", "name:en"], ["get", "
 // Places, the route and the GPS circle start empty; components/map fills them in.
 const empty = { type: "geojson" as const, data: { type: "FeatureCollection" as const, features: [] } };
 
-// Colour of each building; the selected one (by id) lights up orange.
-export function buildingColour(lightTheme: boolean, selected: string, named: string[]): ExpressionSpecification {
+// Colour of each building; the selected one (by the ids of its outlines) lights up orange.
+export function buildingColour(lightTheme: boolean, selected: string[], named: string[]): ExpressionSpecification {
   const c = lightTheme ? light : dark;
   return [
     "case",
-    ["==", ["get", "id"], selected],
+    ["in", ["get", "id"], ["literal", selected]],
     c.sunrise,
     ["any", ["to-boolean", ["get", "name"]], ["in", ["get", "id"], ["literal", named]]],
     c.wallNamed,
@@ -230,7 +230,7 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
       minzoom: 14,
       filter: ["!=", ["geometry-type"], "Point"],
       paint: {
-"fill-extrusion-color": buildingColour(lightTheme, "", []),
+"fill-extrusion-color": buildingColour(lightTheme, [], []),
         "fill-extrusion-height": ["get", "height"],
         "fill-extrusion-base": ["get", "base"],
         "fill-extrusion-opacity": 0.95,

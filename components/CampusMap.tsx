@@ -14,7 +14,7 @@ import { circle, formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { gps, useGps } from "@/lib/location";
 import { buildingColour, buildingHeight, campusStyle, ESUT_BOUNDS, ESUT_CENTER } from "@/lib/map-style";
 import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
-import { placePoint, rememberRecent, usePlaces, type Place } from "@/lib/places";
+import { outlines, placePoint, rememberRecent, usePlaces, type Place } from "@/lib/places";
 import { findRoute, loadNetwork, type Route } from "@/lib/routing";
 import { settings } from "@/lib/settings";
 
@@ -153,7 +153,7 @@ export function CampusMap() {
     const building = m.queryRenderedFeatures(event.point, { layers: ["buildings-3d"] })[0]?.properties;
     if (!building) return open(NONE);
     show(
-      places.find((p) => p.buildingId === building.id) ?? {
+      places.find((p) => outlines(p).includes(String(building.id))) ?? {
         id: `building-${building.id}`,
         name: "Unnamed building",
         category: "building",
@@ -236,12 +236,13 @@ export function CampusMap() {
     map.setPaintProperty("buildings-3d", "fill-extrusion-height", buildingHeight(floors));
   }, [map, places]);
 
-  const selectedBuilding = selected?.buildingId ?? (panel.kind === "route" ? trip?.to.buildingId : undefined) ?? "";
+  const litPlace = selected ?? (panel.kind === "route" ? trip?.to : undefined) ?? null;
   useEffect(() => {
     if (!map) return;
-    const named = places.flatMap((p) => p.buildingId ?? []);
-    map.setPaintProperty("buildings-3d", "fill-extrusion-color", buildingColour(isLight(), selectedBuilding, named));
-  }, [map, places, selectedBuilding]);
+    const named = places.flatMap(outlines);
+    const lit = litPlace ? outlines(litPlace) : [];
+    map.setPaintProperty("buildings-3d", "fill-extrusion-color", buildingColour(isLight(), lit, named));
+  }, [map, places, litPlace]);
 
   const route = trip?.route ?? null;
   useEffect(() => {

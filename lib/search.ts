@@ -54,7 +54,7 @@ export function rank<T>(items: T[], query: string, fields: (item: T) => [text: s
 export function searchPlaces(places: Place[], query: string): Place[] {
   return rank(places, query, (p) => [
     [p.name, 5],
-    [(p.otherNames ?? []).join(" "), 4],
+    [[...(p.otherNames ?? []), ...(p.searchWords ?? [])].join(" "), 4],
     [categories[p.category], 2],
     [p.about ?? "", 1],
   ]);

@@ -43,7 +43,10 @@ export type Place = {
   // unknown = a building nobody has named yet; shared = opened from someone's link
   source: "team" | "osm" | "mine" | "unknown" | "shared";
   buildingId?: string; // the building it is in, so the map can light it up
+  buildingParts?: string[]; // the map draws some big buildings as several pieces: the other pieces
+  replaces?: string; // the id of an OpenStreetMap place this entry stands in for
   otherNames?: string[]; // nicknames and short forms students use
+  searchWords?: string[]; // extra words that find it in search, never shown
   about?: string;
   floors?: number;
   hours?: string;
@@ -81,8 +84,10 @@ function loadOsmPlaces(): Promise<Place[]> {
 // the student's own note first, then our team's entry, then OpenStreetMap.
 export function mergePlaces(mine: Place[], team: Place[], osm: Place[]): Place[] {
   const used = new Set<string>();
+  const replaced = new Set(team.map((p) => p.replaces));
   const out: Place[] = [];
   for (const p of [...mine, ...team, ...osm]) {
+    if (p.source === "osm" && replaced.has(p.id)) continue;
     if (p.buildingId && p.category !== "food" && used.has(p.buildingId)) continue;
     if (p.buildingId) used.add(p.buildingId);
     out.push(p);
@@ -102,6 +107,9 @@ export function usePlaces(): Place[] {
   }, []);
   return mergePlaces(mine, teamPlaces, osm);
 }
+
+// Every outline on the map that belongs to a place.
+export const outlines = (p: Place): string[] => [...(p.buildingId ? [p.buildingId] : []), ...(p.buildingParts ?? [])];
 
 export const placePoint = (p: Place): LngLat => p.entrance ?? [p.lng, p.lat];
 
