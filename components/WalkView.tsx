@@ -6,7 +6,7 @@
 // - First person: the view follows the phone's GPS and compass while the student walks.
 // The 3D engine (lib/walk-scene.ts) is downloaded only when this opens.
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Gauge, X } from "lucide-react";
 import type { BuildingModel } from "@/content/models";
 import { metresBetween, type LngLat } from "@/lib/geo";
 import { gps, useGps } from "@/lib/location";
@@ -14,6 +14,13 @@ import { compassWord } from "@/lib/routing";
 import type { Label, Pose, WalkScene } from "@/lib/walk-scene";
 
 type Mode = "explore" | "gps";
+// Explore's pace button. Faster than real walking on purpose: crossing campus on a screen at
+// real speed is boring. Only Explore uses it; First person moves only as fast as you walk.
+const PACES = [
+  { name: "Walk", speed: 5 },
+  { name: "Fast", speed: 12 },
+  { name: "Fastest", speed: 25 },
+];
 const TURN_PER_PIXEL = 0.25; // degrees the view turns for each pixel a finger drags
 const ON_CAMPUS_M = 1600; // further than this from the middle of campus, GPS can't place you on it
 
@@ -36,6 +43,7 @@ export function WalkView({
   const engine = useRef<WalkScene | null>(null);
   const tools = useRef<typeof import("@/lib/walk-scene") | null>(null);
   const [mode, setMode] = useState<Mode>("explore");
+  const [pace, setPace] = useState(0); // which of PACES
   const [where, setWhere] = useState<{ at: LngLat; facing: number }>(start);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -209,7 +217,24 @@ export function WalkView({
         ) : null}
       </div>
 
-      {mode === "explore" ? <Stick onChange={(f, r) => engine.current?.setStick(f, r)} /> : null}
+      {mode === "explore" ? (
+        <>
+          <Stick onChange={(f, r) => engine.current?.setStick(f, r)} />
+          <button
+            type="button"
+            onClick={() => {
+              const next = (pace + 1) % PACES.length;
+              setPace(next);
+              engine.current?.setPace(PACES[next].speed);
+            }}
+            aria-label={`Walking pace: ${PACES[pace].name}. Tap to change.`}
+            className="absolute bottom-[calc(max(1.5rem,env(safe-area-inset-bottom))+9rem)] left-6 flex min-h-12 items-center gap-2 rounded-full bg-surface px-4 font-semibold text-ink shadow-xl ring-1 ring-line"
+          >
+            <Gauge aria-hidden size={20} className="text-sunrise-ink" />
+            {PACES[pace].name}
+          </button>
+        </>
+      ) : null}
 
       <p className="pointer-events-none absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-w-56 rounded-xl bg-page/85 px-3 py-2 text-right text-xs">
         Draft view. Trees are placed from a satellite image, so not every tree stands exactly where it really is.

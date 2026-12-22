@@ -193,6 +193,7 @@ function nameTag(text: string) {
 
 export type WalkScene = {
   setStick: (forward: number, right: number) => void; // from the on-screen stick or keys, -1 to 1
+  setPace: (metresPerSecond: number) => void; // Explore's walking speed at full stick
   look: (turn: number, tilt: number) => void; // degrees
   goTo: (pose: Pose, smooth: boolean) => void;
   pose: () => Pose;
@@ -227,6 +228,7 @@ export function createWalkScene(
   let tilt = 0; // degrees, looking up (+) or down (-)
   let target: Pose | null = null; // where GPS says the student is; the camera glides there
   let stick = { forward: 0, right: 0 };
+  let pace = 5; // metres a second at full stick, changed by the pace button
   let dirty = true;
   let litAt = { x: Infinity, z: Infinity };
   let stopped = false;
@@ -320,10 +322,9 @@ export function createWalkScene(
         dirty = true;
       }
     } else if (stick.forward || stick.right) {
-      const speed = 3.2; // metres a second at full stick: a brisk walk, a little quicker than real life
       const a = (facing * Math.PI) / 180;
-      const dx = (Math.sin(a) * stick.forward + Math.cos(a) * stick.right) * speed * dt;
-      const dz = (-Math.cos(a) * stick.forward + Math.sin(a) * stick.right) * speed * dt;
+      const dx = (Math.sin(a) * stick.forward + Math.cos(a) * stick.right) * pace * dt;
+      const dz = (-Math.cos(a) * stick.forward + Math.sin(a) * stick.right) * pace * dt;
       // Slide along walls: try the whole step, then each half of it.
       if (!blocked(dx, dz)) {
         x += dx;
@@ -416,6 +417,9 @@ export function createWalkScene(
   }
 
   return {
+    setPace(metresPerSecond) {
+      pace = metresPerSecond;
+    },
     setStick(forward, right) {
       stick = { forward, right };
     },
