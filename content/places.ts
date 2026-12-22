@@ -376,14 +376,14 @@ export const teamPlaces: Place[] = [
   {
     id: "bookshop",
     name: "Arc. Namadi Sambo Book Shop",
-    category: "shopping",
+    category: "books",
     lng: 7.537082, lat: 6.304176,
     source: "team",
     buildingId: "ai/7.53702,6.30424",
     buildingParts: ["ai/7.53709,6.30417"],
     otherNames: ["School bookshop"],
-    searchWords: ["Bookshop"],
-    about: "Beside Fidelity Bank.",
+    searchWords: ["Bookshop", "Textbooks", "Textbook", "School books", "Buy books"],
+    about: "Where you buy textbooks and school books. Beside Fidelity Bank. To read books, go to the Library.",
   },
   {
     id: "esut-park",

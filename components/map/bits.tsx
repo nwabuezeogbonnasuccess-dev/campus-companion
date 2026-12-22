@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import {
   Banknote,
   Building2,
+  BookOpen,
   BusFront,
   Church,
   DoorOpen,
@@ -31,6 +32,7 @@ export const categoryIcons: Record<Category, LucideIcon> = {
   hostel: House,
   food: Utensils,
   printing: Printer,
+  books: BookOpen,
   laundry: Shirt,
   shopping: ShoppingBasket,
   transport: BusFront,

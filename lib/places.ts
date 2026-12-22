@@ -15,6 +15,7 @@ export const categories = {
   hostel: "Hostels",
   food: "Food",
   printing: "Printing and photocopying",
+  books: "Textbooks and school books",
   laundry: "Laundry",
   shopping: "Groceries and essentials",
   transport: "Transport and keke points",
@@ -31,7 +32,7 @@ export type Category = keyof typeof categories;
 
 // The groups shown on the Services tab.
 export const serviceCategories: Category[] = [
-  "food", "printing", "laundry", "shopping", "transport", "money", "repairs", "health",
+  "food", "books", "printing", "laundry", "shopping", "transport", "money", "repairs", "health",
 ];
 
 export type Place = {
