@@ -397,12 +397,12 @@ export const teamPlaces: Place[] = [
   },
   {
     id: "network-stands",
-    name: "MTN and Airtel stands",
+    name: "MTN Stand",
     category: "shopping",
     lng: 7.535371, lat: 6.306416,
     source: "team",
-    searchWords: ["SIM card", "Data"],
-    about: "At the junction by the Faculty of Law, with two other stands.",
+    searchWords: ["MTN", "Airtel", "SIM card", "Data", "Recharge", "Airtime"],
+    about: "The junction everyone calls MTN Stand, by the Faculty of Law: network stands for SIM cards, data and airtime.",
   },
   {
     id: "pharmacy-plaza",
