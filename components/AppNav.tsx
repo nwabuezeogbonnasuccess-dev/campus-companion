@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, House, Map, Menu, Store, type LucideIcon } from "lucide-react";
+import { LogoMark } from "@/components/LogoMark";
 import { brand } from "@/lib/brand";
 import { isActive, tabs, type Tab } from "@/lib/nav";
 
@@ -23,7 +24,8 @@ export function AppNav() {
     <>
       <header className="sticky top-0 z-40 hidden border-b border-line bg-page/95 backdrop-blur lg:block">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-8">
-          <Link href="/" className="font-display text-lg font-semibold tracking-tight">
+          <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight">
+            <LogoMark />
             {brand.name}
           </Link>
           <nav aria-label="Main">
