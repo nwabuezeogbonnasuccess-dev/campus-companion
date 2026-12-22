@@ -19,6 +19,7 @@ const icons: Record<Tab["icon"], LucideIcon> = {
 // Computers: the same menu across the top.
 export function AppNav() {
   const pathname = usePathname();
+  if (pathname === "/unlock") return null; // nothing to visit until the code is typed
 
   return (
     <>
