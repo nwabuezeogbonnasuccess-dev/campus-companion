@@ -40,12 +40,18 @@ export const buildingModels: BuildingModel[] = [
   { placeId: "environmental-annex", file: "/models/annex.glb", at: [7.539414, 6.306795], turn: 93 },
   { placeId: "library", file: "/models/library.glb", at: [7.538249, 6.30449], turn: 180 },
   { placeId: "bookshop", file: "/models/bookshop.glb", at: [7.537034, 6.304165], turn: 53 },
-  // MTN Stand (videos of 20 Dec, 18:04 and 18:07): MTN kiosk, Airtel booth and a white poster stall in a
-  // row facing the road, east to west. Positions along the road are by eye from the videos.
-  { placeId: "network-stands", file: "/models/mtn-stand.glb", at: [7.535448, 6.306499], turn: 0 },
-  // FANS field (video of 21 Dec, 12:48): bare red earth with a plain white goal at each end, no nets.
-  { placeId: "fans-field", file: "/models/goal.glb", at: [7.538928, 6.309243], turn: 0 },
-  { placeId: "fans-field", file: "/models/goal.glb", at: [7.538928, 6.309858], turn: 0 },
+  // MTN Stand (videos of 20 Dec, 18:04 and 18:07; 21 Dec 12:03 at 1:22): the founder says the small plain
+  // blocks here are the stalls, so each stall stands on one and hides it. They face the road on their east
+  // side; south to north: teal stall, MTN kiosk, Airtel booth, white poster stall. Which stall is on which
+  // block follows the order in the videos. A fifth block behind them is not matched yet and stays plain.
+  { placeId: "network-stands", file: "/models/teal-stall.glb", at: [7.535427, 6.306163], turn: -79, hides: ["ai/7.53543,6.30616"] },
+  { placeId: "network-stands", file: "/models/mtn-kiosk.glb", at: [7.535545, 6.306236], turn: -79, hides: ["ai/7.53555,6.30624"] },
+  { placeId: "network-stands", file: "/models/airtel-booth.glb", at: [7.535509, 6.306305], turn: -79, hides: ["ai/7.53551,6.30631"] },
+  { placeId: "network-stands", file: "/models/white-stall.glb", at: [7.535505, 6.30642], turn: -79, hides: ["ai/7.53551,6.30642"] },
+  // FANS field (video of 21 Dec, 12:48): bare red earth, the pitch runs east to west (the founder, 22 Dec):
+  // one plain white goal by the road on the west side, the other at the far east side. No nets.
+  { placeId: "fans-field", file: "/models/goal.glb", at: [7.538575, 6.309523], turn: 90 },
+  { placeId: "fans-field", file: "/models/goal.glb", at: [7.539416, 6.30946], turn: 90 },
   {
     placeId: "management-sciences-b", file: FACULTY, at: [7.538467, 6.305555], turn: 180.8,
     coat: { wall: "#dd9384", entrance: "#dd9384", band: "#e9dfc9", roof: "#e2dfd3", hexRoof: "#e2dfd3", sign: { lines: ["FACULTY OF MANAGEMENT", "SCIENCES BLOCK B"], board: "#dd9384", ink: "#2b2422" } },
