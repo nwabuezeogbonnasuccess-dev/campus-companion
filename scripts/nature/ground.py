@@ -1,9 +1,13 @@
-# Paints ESUT's ground from the 19 Dec 2026 Sentinel-2 image (10 m) plus texture noise, in the
-# colours measured from the founder's 21 Dec videos. Output: map tiles of the ground.
+# Paints ESUT's ground from the 19 Dec 2026 Sentinel-2 image (10 m) plus texture noise. Output: map tiles of the ground.
+# Two seasons (GROUND_SEASON=dry|wet). Dry: colours measured from the founder's 21 Dec videos.
+# Wet (about April to October): the same places, but dry and burnt grass turn green and bare earth darkens,
+# in colours measured from a rainy-season aerial photo of ESUT the founder shared on 22 Dec.
+# GROUND_FIELDS points at the folder holding fields.npz (not committed; it is 10 m data from Copernicus).
 import numpy as np,math,json,sys,os
 from PIL import Image,ImageDraw
 from scipy import ndimage as nd
-F=np.load(os.path.join(os.path.dirname(__file__),'fields.npz'));X0,Y1,RES,W,H=eval(open(os.path.join(os.path.dirname(__file__),'fields_t.txt')).read())
+FD=os.environ.get('GROUND_FIELDS',os.path.dirname(__file__));SEASON=os.environ.get('GROUND_SEASON','dry')
+F=np.load(os.path.join(FD,'fields.npz'));X0,Y1,RES,W,H=eval(open(os.path.join(FD,'fields_t.txt')).read())
 R=6378137;C=2*math.pi*R
 def ss(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 ND,BR,RD=F['nd'],F['br'],F['red']
@@ -15,6 +19,7 @@ def vnoise(shape,cell,seed):
     return nd.zoom(g,cell,order=3)[:shape[0],:shape[1]]
 def hexc(h):return np.array([int(h[i:i+2],16) for i in (1,3,5)],float)
 COL={'bare':('#a8683a','#8f5530','#b97b4a'),'dry':('#8a6e4a','#6e5539','#a08560'),'green':('#56602f','#37431d','#727540'),'burnt':('#7a6c43','#5c5230','#958656'),'built':('#b88a62','#9c7150','#c99d77')}
+if SEASON=='wet':COL={'bare':('#9c5b33','#844a2a','#ae6b42'),'dry':('#5b6b36','#425227','#76864c'),'green':('#4c6230','#34461e','#667b43'),'burnt':('#58683a','#405028','#728450'),'built':('#b08360','#956b4c','#c29672')}
 BMASK=None
 def tile(z,x,y,size=256):
     # web-mercator metres of each pixel centre

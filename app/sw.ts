@@ -31,7 +31,7 @@ const serwist = new Serwist({
     },
     // Ground pictures: saved the first time they are seen, then shown from the phone.
     {
-      matcher: ({ url }) => url.pathname.startsWith("/ground/"),
+      matcher: ({ url }) => url.pathname.startsWith("/ground/") || url.pathname.startsWith("/ground-wet/"),
       handler: new CacheFirst({ cacheName: "ground" }),
     },
     ...defaultCache,

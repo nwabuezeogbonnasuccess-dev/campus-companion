@@ -1,6 +1,7 @@
 import math,os,sys,importlib.util
 from concurrent.futures import ProcessPoolExecutor
-OUT='C:/Users/HP/Desktop/THE PROJECT/campus-companion/public/ground'
+# dry season tiles go to public/ground, rainy season (GROUND_SEASON=wet) to public/ground-wet
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','public','ground-wet' if os.environ.get('GROUND_SEASON')=='wet' else 'ground')
 def t(lng,lat,z):n=2**z;return int((lng+180)/360*n),int((1-math.log(math.tan(math.radians(lat))+1/math.cos(math.radians(lat)))/math.pi)/2*n)
 def job(a):
     z,x,y=a

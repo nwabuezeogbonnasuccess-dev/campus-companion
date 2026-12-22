@@ -7,6 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MapLibreMap } from "maplibre-gl";
 import type { BuildingModel, Coat } from "@/content/models";
 import { brand } from "@/lib/brand";
+import { daylightAt } from "@/lib/daylight";
 import { loadTrees, makeTrees } from "@/lib/nature";
 
 const NO_SHADOW = new Set(["glass", "paper", "foot"]); // too thin or flat to cast a shadow
@@ -15,7 +16,7 @@ const FINE = new Set(["frame", "bars", "gate", "paper", "edge", "post", "pipe", 
 const FINE_FROM_ZOOM = 17.6;
 const TREES_FROM_ZOOM = 14.8; // further out, trees are specks and only cost speed
 const SHADOW_SIZES = [110, 220, 450]; // fixed shadow sizes, so shadows never creep while zooming
-const SUN = new THREE.Vector3(-70, 95, 60).normalize(); // from the south-west, like the afternoon the photos were taken
+const LIGHT_EVERY = 5 * 60_000; // the sun moves about a degree every four minutes: check it every five
 
 // Writes a faculty's name on its board above the entrance.
 function signOf({ lines, board, ink }: Coat["sign"]) {
@@ -91,8 +92,11 @@ export function modelLayer(models: BuildingModel[], onShown: (placeId: string) =
     .scale(new THREE.Vector3(metre, -metre, metre))
     .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
 
-  scene.add(new THREE.HemisphereLight("#fff6ea", "#c98a63", 1.9));
+  // Light from the real sun over Agbani right now (lib/daylight.ts), checked every few minutes.
+  const skyLight = new THREE.HemisphereLight("#fff6ea", "#c98a63", 1.9);
+  scene.add(skyLight);
   const sun = new THREE.DirectionalLight("#fff0dc", 2.4);
+  const toSun = new THREE.Vector3(-70, 95, 60).normalize();
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun, sun.target);
@@ -114,7 +118,7 @@ export function modelLayer(models: BuildingModel[], onShown: (placeId: string) =
     const view = sun.shadow.camera;
     const depth = reach * 2.2 + 40;
     sun.target.position.set(lit.x, 0, lit.z);
-    sun.position.copy(SUN).multiplyScalar(depth / 2).add(sun.target.position);
+    sun.position.copy(toSun).multiplyScalar(depth / 2).add(sun.target.position);
     Object.assign(view, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: depth });
     view.updateProjectionMatrix();
     // Without these margins, roofs cast shadows on themselves and turn grey. The wider the
@@ -127,13 +131,31 @@ export function modelLayer(models: BuildingModel[], onShown: (placeId: string) =
   }
 
   // An invisible floor that only shows the shadows falling on it.
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1200, 48), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false }));
+  const shadowPaint = new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1200, 48), shadowPaint);
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.05;
   floor.receiveShadow = true;
   scene.add(floor);
 
   let renderer: THREE.WebGLRenderer | null = null;
+  let clock: ReturnType<typeof setInterval> | undefined;
+
+  // Sets the sun, sky light and shadows for this moment. Shadows are redrawn only when the light changed.
+  function followSun(map: MapLibreMap) {
+    const now = daylightAt();
+    skyLight.color.set(now.sky.colour);
+    skyLight.groundColor.set(now.sky.ground);
+    skyLight.intensity = now.sky.strength;
+    sun.color.set(now.sun.colour);
+    sun.intensity = now.sun.strength;
+    sun.castShadow = now.shadows;
+    shadowPaint.opacity = 0.3 * Math.min(1, now.sun.strength / 2.4);
+    toSun.set(...now.toSun);
+    lit.reach = 0; // aim the shadows again from the new sun
+    aimSun(map);
+  }
+
   let zoom = 17;
   let fineShown = true;
   const fine: THREE.Object3D[] = [];
@@ -187,7 +209,8 @@ export function modelLayer(models: BuildingModel[], onShown: (placeId: string) =
       renderer.autoClear = false;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.autoUpdate = false; // buildings and sun stand still, so draw shadows only once
-      aimSun(map);
+      followSun(map);
+      clock = setInterval(() => followSun(map), LIGHT_EVERY);
       // Shadows are redrawn only once the map stops moving, never in the middle of a move.
       map.on("moveend", () => aimSun(map));
       zoom = map.getZoom();
@@ -232,6 +255,7 @@ export function modelLayer(models: BuildingModel[], onShown: (placeId: string) =
     },
     onRemove() {
       removed = true;
+      clearInterval(clock);
       scene.traverse((part) => {
         if (!(part instanceof THREE.Mesh)) return;
         part.geometry.dispose();

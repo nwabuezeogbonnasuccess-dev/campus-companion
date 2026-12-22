@@ -7,6 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { BuildingModel } from "@/content/models";
 import type { LngLat } from "@/lib/geo";
+import { daylightAt, groundFolder } from "@/lib/daylight";
 import { dress } from "@/lib/models";
 import { loadTrees, makeTrees } from "@/lib/nature";
 import type { PathsFile } from "@/lib/routing";
@@ -25,7 +26,6 @@ const GROUND = [
   { zoom: 16, west: 7.522, east: 7.562, south: 6.292, north: 6.322, y: -0.04 }, // all around, coarser
   { zoom: 17, west: 7.5235, east: 7.5515, south: 6.295, north: 6.3155, y: 0 }, // campus itself, finer
 ];
-const SKY = "#d3d9dc"; // the pale, dusty harmattan sky of the December videos
 const ROAD = "#66626a";
 const PATH = "#a9672f"; // red laterite footpath, measured from the videos
 const BLOCK = "#d6c5ac"; // buildings we have not modelled yet: plain blocks, as on the map
@@ -93,7 +93,7 @@ async function groundPiece(spec: (typeof GROUND)[number], paths: PathsFile | nul
   const jobs: Promise<void>[] = [];
   for (let x = x0; x <= x1; x++)
     for (let y = y0; y <= y1; y++)
-      jobs.push(image(`/ground/${zoom}/${x}/${y}.webp?v=2`).then((img) => void (img && pen.drawImage(img, (x - x0) * 256, (y - y0) * 256))));
+      jobs.push(image(`${groundFolder()}/${zoom}/${x}/${y}.webp?v=2`).then((img) => void (img && pen.drawImage(img, (x - x0) * 256, (y - y0) * 256))));
   await Promise.all(jobs);
 
   // Corners of the picture, in map degrees and then in local metres.
@@ -210,19 +210,21 @@ export function createWalkScene(
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(SKY, 140, 650); // harmattan haze: far things fade, as in the videos
+  const sky = new THREE.Color();
+  scene.background = sky;
+  scene.fog = new THREE.Fog(sky, 140, 650); // haze: far things fade, as in the videos
   const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 700);
   camera.rotation.order = "YXZ";
 
-  scene.add(new THREE.HemisphereLight("#f4f1ea", "#9a6a48", 1.6));
+  const skyLight = new THREE.HemisphereLight("#f4f1ea", "#9a6a48", 1.6);
+  scene.add(skyLight);
   const sun = new THREE.DirectionalLight("#fff1dc", 2.3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 260 });
   sun.shadow.normalBias = 0.05;
   scene.add(sun, sun.target);
-  const SUN = new THREE.Vector3(-70, 95, 60).normalize().multiplyScalar(130); // the same afternoon sun as the map
+  const SUN = new THREE.Vector3(); // points at the real sun, 130 m away, like the map (lib/daylight.ts)
 
   let { x, z, facing } = options.start;
   let tilt = 0; // degrees, looking up (+) or down (-)
@@ -237,6 +239,24 @@ export function createWalkScene(
   const solids: THREE.Object3D[] = [];
   const ray = new THREE.Raycaster();
   ray.far = 0.8;
+
+  // Sky colour, light and the sun's direction for this moment, checked every five minutes.
+  function followSun() {
+    const now = daylightAt();
+    sky.set(now.skyColour);
+    (scene.fog as THREE.Fog).color.copy(sky);
+    skyLight.color.set(now.sky.colour);
+    skyLight.groundColor.set(now.sky.ground);
+    skyLight.intensity = now.sky.strength * 0.85;
+    sun.color.set(now.sun.colour);
+    sun.intensity = now.sun.strength * 0.96;
+    sun.castShadow = now.shadows;
+    SUN.set(...now.toSun).multiplyScalar(130);
+    litAt = { x: Infinity, z: Infinity }; // aim the shadows again
+    dirty = true;
+  }
+  followSun();
+  const sunClock = setInterval(followSun, 5 * 60_000);
 
   function relight() {
     if (Math.hypot(x - litAt.x, z - litAt.z) < 25) return;
@@ -439,6 +459,7 @@ export function createWalkScene(
     },
     pose: () => ({ x, z, facing }),
     dispose() {
+      clearInterval(sunClock);
       stopped = true;
       window.removeEventListener("resize", onResize);
       scene.traverse((part) => {

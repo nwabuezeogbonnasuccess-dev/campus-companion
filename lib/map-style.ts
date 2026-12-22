@@ -1,7 +1,8 @@
-import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
+import { daylightAt, groundFolder } from "@/lib/daylight";
 
 // The campus map's look: "Midnight and sunrise", dark navy with cream labels, or cream with navy labels in the light theme.
-// Base data: OpenStreetMap, served free by OpenFreeMap. This is a DRAFT layer:
+// Base data: OpenStreetMap, from OpenFreeMap, kept on our own server. This is a DRAFT layer:
 // nothing here has been checked on foot yet. Our own verified layer is added on top later.
 
 export const ESUT_CENTER: [number, number] = [7.539, 6.3052]; // longitude, latitude
@@ -105,6 +106,27 @@ export function buildingHeight(floors: Map<string, number>): ExpressionSpecifica
   return ["match", ["get", "id"], ...pairs, ["get", "height"]] as unknown as ExpressionSpecification;
 }
 
+// The light on the map at this moment: the sun's real direction and strength, and how much the
+// ground keeps its daytime brightness (lib/daylight.ts). Used when the style is made, then every few minutes.
+function lightNow(lightTheme: boolean) {
+  const c = lightTheme ? light : dark;
+  const now = daylightAt();
+  const [east, up, south] = now.toSun;
+  const bearing = (Math.atan2(east, -south) * 180) / Math.PI;
+  const fromAbove = 90 - (Math.asin(up) * 180) / Math.PI;
+  return {
+    light: { anchor: "map" as const, position: [1.4, (bearing + 360) % 360, fromAbove] as [number, number, number], color: c.sun, intensity: c.sunPower * (0.55 + 0.45 * now.shade) },
+    groundBrightness: (lightTheme ? 1 : 0.88) * now.shade,
+  };
+}
+
+// Moves the map's light along with the sun, without rebuilding the map.
+export function followSun(map: MapLibreMap, lightTheme: boolean) {
+  const now = lightNow(lightTheme);
+  map.setLight(now.light);
+  if (map.getLayer("ground")) map.setPaintProperty("ground", "raster-brightness-max", now.groundBrightness);
+}
+
 export function campusStyle(lightTheme: boolean): StyleSpecification {
   const c = lightTheme ? light : dark;
   return {
@@ -112,8 +134,8 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
   // The letters for labels, and the roads and land below, are our own copy of the campus part of
   // the OpenFreeMap base map (scripts/pull-basemap.py), so the map never waits on another server.
   glyphs: "/basemap/fonts/{fontstack}/{range}.pbf",
-  // Warm light from the side, so building walls fall into shade and the blocks read as 3D.
-  light: { anchor: "map", position: [1.4, 225, 40], color: c.sun, intensity: c.sunPower },
+  // Warm light from where the sun really is, so building walls fall into shade and the blocks read as 3D.
+  light: lightNow(lightTheme).light,
   sources: {
     osm: {
       type: "vector",
@@ -135,7 +157,8 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
     // founder's videos. Made by the ground painter kept with the 3D model scripts.
     ground: {
       type: "raster",
-      tiles: ["/ground/{z}/{x}/{y}.webp?v=2"], // bump v when the ground is repainted, so phones drop old copies
+      // green in the rainy season (April to October), dry the rest of the year
+      tiles: [`${groundFolder()}/{z}/{x}/{y}.webp?v=2`], // bump v when the ground is repainted, so phones drop old copies
       tileSize: 256,
       minzoom: 14,
       maxzoom: 18,
@@ -173,7 +196,7 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
       minzoom: 13.5,
       paint: {
         "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, 1],
-        "raster-brightness-max": lightTheme ? 1 : 0.88, // a touch darker in the dark theme
+        "raster-brightness-max": lightNow(lightTheme).groundBrightness, // darker at night, and a touch darker in the dark theme
         "raster-fade-duration": 0,
       },
     },

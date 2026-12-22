@@ -15,7 +15,7 @@ const serwist = createSerwistRoute({
   swSrc: "app/sw.ts",
   // The ground pictures (about 8 MB) are not saved when the app installs; each one is saved
   // the first time it is seen instead (see app/sw.ts), so installing stays light.
-  globIgnores: ["**/node_modules/**/*", "public/ground/**/*", "public/basemap/**/*"], // the base map is saved by lib/offline-map.ts
+  globIgnores: ["**/node_modules/**/*", "public/ground/**/*", "public/ground-wet/**/*", "public/basemap/**/*"], // the base map is saved by lib/offline-map.ts
   useNativeEsbuild: true,
 });
 

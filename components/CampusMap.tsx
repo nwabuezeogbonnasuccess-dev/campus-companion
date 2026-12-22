@@ -14,7 +14,7 @@ import { WalkView } from "@/components/WalkView";
 import { areas, buildingModels, shortcuts } from "@/content/models";
 import { circle, formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { gps, useGps } from "@/lib/location";
-import { blocksExcept, buildingColour, buildingHeight, campusStyle, onlyBuildings, ESUT_BOUNDS, ESUT_CENTER } from "@/lib/map-style";
+import { blocksExcept, buildingColour, buildingHeight, campusStyle, onlyBuildings, ESUT_BOUNDS, ESUT_CENTER, followSun } from "@/lib/map-style";
 import type { ModelLayer } from "@/lib/models";
 import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
 import { outlines, placePoint, rememberRecent, usePlaces, type Place } from "@/lib/places";
@@ -250,6 +250,9 @@ export function CampusMap() {
             return new gl.Marker({ element, rotationAlignment: "map", pitchAlignment: "map" });
           },
         });
+        // The map's light follows the real sun over Agbani, checked every five minutes.
+        followSun(made, isLight());
+        const sunClock = setInterval(() => (cancelled ? clearInterval(sunClock) : followSun(made, isLight())), 5 * 60_000);
         // Keep the credits folded into the (i) button so they don't cover the map.
         container.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
         // Once the map has settled, quietly save the campus for use with no internet.
