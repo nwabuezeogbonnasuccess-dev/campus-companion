@@ -163,7 +163,7 @@ function blocks(features: Feature[], hidden: Set<string>) {
     }
   }
   if (!shapes.length) return null;
-  const mesh = new THREE.Mesh(mergeGeometries(shapes), new THREE.MeshLambertMaterial({ color: BLOCK }));
+  const mesh = new THREE.Mesh(mergeGeometries(shapes), new THREE.MeshLambertMaterial({ color: BLOCK, side: THREE.DoubleSide }));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -244,15 +244,62 @@ export function createWalkScene(
     renderer.shadowMap.needsUpdate = true;
   }
 
+  const UP = new THREE.Vector3(0, 1, 0);
+  // Under a roof means inside a building (or under a porch). We only have the outside of
+  // buildings, so a walker who ends up inside must be let out, never trapped.
+  function underRoof(px: number, pz: number) {
+    ray.set(new THREE.Vector3(px, 0.3, pz), UP);
+    ray.far = 60;
+    return ray.intersectObjects(solids, true).length > 0;
+  }
+
+  // Walled in on every side, like a closed courtyard: also a place to let the walker out of.
+  function walledIn(px: number, pz: number) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      ray.set(new THREE.Vector3(px, 1, pz), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)));
+      ray.far = 45;
+      if (!ray.intersectObjects(solids, true).length) return false; // one open way out is enough
+    }
+    return true;
+  }
+  const trapped = (px: number, pz: number) => underRoof(px, pz) || walledIn(px, pz);
+
+  // If the walker stands inside a building, move them to the nearest open ground,
+  // searching outwards in rings of 2 m.
+  function unstick() {
+    if (!trapped(x, z)) return;
+    for (let r = 2; r <= 120; r += 2) {
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const px = x + Math.cos(a) * r;
+        const pz = z + Math.sin(a) * r;
+        const clear = !underRoof(px + 1, pz) && !underRoof(px - 1, pz) && !underRoof(px, pz + 1) && !underRoof(px, pz - 1);
+        if (clear && !trapped(px, pz)) {
+          x = px;
+          z = pz;
+          dirty = true;
+          return;
+        }
+      }
+    }
+  }
+
+  // Walls stop the walker. The body is about half a metre wide, so three lines are checked
+  // (middle, left and right shoulder) at three heights: thin gaps between parts of a model
+  // can't be squeezed through. Inside a building or a closed courtyard nothing blocks, so the
+  // way out is always open.
   function blocked(dx: number, dz: number) {
     const length = Math.hypot(dx, dz);
-    if (!length) return false;
+    if (!length || underRoof(x, z)) return false;
     const direction = new THREE.Vector3(dx / length, 0, dz / length);
-    for (const height of [0.5, 1.4]) {
-      ray.set(new THREE.Vector3(x, height, z), direction);
-      ray.far = length + 0.4;
-      if (ray.intersectObjects(solids, true).length) return true;
-    }
+    const side = new THREE.Vector3(-direction.z, 0, direction.x).multiplyScalar(0.28);
+    for (const shoulder of [-1, 0, 1])
+      for (const height of [0.35, 1.0, 1.6]) {
+        ray.set(new THREE.Vector3(x + side.x * shoulder, height, z + side.z * shoulder), direction);
+        ray.far = length + 0.45;
+        if (ray.intersectObjects(solids, true).length) return !walledIn(x, z);
+      }
     return false;
   }
 
@@ -328,6 +375,7 @@ export function createWalkScene(
       if (!mesh || stopped) return;
       scene.add(mesh);
       solids.push(mesh);
+      unstick();
       redraw();
     })
     .catch(() => {});
@@ -346,6 +394,8 @@ export function createWalkScene(
         building.rotation.y = THREE.MathUtils.degToRad(model.turn);
         scene.add(building);
         solids.push(building);
+        building.updateMatrixWorld(true);
+        if (Math.hypot(bx - x, bz - z) < 150) unstick(); // only a nearby building can be around the walker
         redraw();
       })
       .catch(() => {});
