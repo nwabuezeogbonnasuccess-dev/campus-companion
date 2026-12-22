@@ -455,6 +455,14 @@ export const teamPlaces: Place[] = [
     about: "Open ground beside Diamond B Hostel where students play football.",
   },
   {
+    id: "front-gate",
+    name: "ESUT Front Gate",
+    category: "gate",
+    lng: 7.525424, lat: 6.310006,
+    source: "team",
+    searchWords: ["Entrance"],
+  },
+  {
     id: "city-pavilion",
     name: "ESUT City Pavilion",
     category: "other",

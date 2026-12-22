@@ -29,6 +29,11 @@ const serwist = new Serwist({
       matcher: ({ url }) => url.origin === MAP_HOST,
       handler: new CacheFirst({ cacheName: MAP_CACHE, matchOptions: { ignoreVary: true } }),
     },
+    // Ground pictures: saved the first time they are seen, then shown from the phone.
+    {
+      matcher: ({ url }) => url.pathname.startsWith("/ground/"),
+      handler: new CacheFirst({ cacheName: "ground" }),
+    },
     ...defaultCache,
   ],
   // If a page was never saved and there is no internet, show the offline page instead of an error.

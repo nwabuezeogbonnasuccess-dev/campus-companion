@@ -13,6 +13,9 @@ const revision =
 const serwist = createSerwistRoute({
   additionalPrecacheEntries: offlinePages.map((url) => ({ url, revision })),
   swSrc: "app/sw.ts",
+  // The ground pictures (about 8 MB) are not saved when the app installs; each one is saved
+  // the first time it is seen instead (see app/sw.ts), so installing stays light.
+  globIgnores: ["**/node_modules/**/*", "public/ground/**/*"],
   useNativeEsbuild: true,
 });
 

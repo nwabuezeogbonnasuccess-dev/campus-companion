@@ -3,19 +3,22 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, Marker } from "maplibre-gl";
-import { Box, LocateFixed, School, Search, Square } from "lucide-react";
+import { Box, Footprints, LocateFixed, School, Search, Square } from "lucide-react";
 import { Button } from "@/components/map/bits";
 import { PlaceForm } from "@/components/map/PlaceForm";
 import { PlaceSheet } from "@/components/map/PlaceSheet";
 import { RoutePanel } from "@/components/map/RoutePanel";
 import { SearchPanel } from "@/components/map/SearchPanel";
 import { Walk } from "@/components/map/Walk";
+import { WalkView } from "@/components/WalkView";
+import { areas, buildingModels, shortcuts } from "@/content/models";
 import { circle, formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { gps, useGps } from "@/lib/location";
-import { buildingColour, buildingHeight, campusStyle, ESUT_BOUNDS, ESUT_CENTER } from "@/lib/map-style";
+import { blocksExcept, buildingColour, buildingHeight, campusStyle, onlyBuildings, ESUT_BOUNDS, ESUT_CENTER } from "@/lib/map-style";
+import type { ModelLayer } from "@/lib/models";
 import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
 import { outlines, placePoint, rememberRecent, usePlaces, type Place } from "@/lib/places";
-import { findRoute, loadNetwork, type Route } from "@/lib/routing";
+import { findRoute, loadNetwork, type PathsFile, type Route } from "@/lib/routing";
 import { settings } from "@/lib/settings";
 
 const TILTED = { pitch: 60, bearing: -20, zoom: 17.1 };
@@ -103,6 +106,37 @@ const lines = (parts: ["line" | "hop", LngLat[]][]) => ({
     })),
 });
 
+// Every road and path as lines, grouped by kind so that each kind gets its own look.
+const waysOf = ({ kinds, points: at, links }: PathsFile) => ({
+  type: "FeatureCollection" as const,
+  features: kinds.map((kind, i) => ({
+    type: "Feature" as const,
+    properties: { kind },
+    geometry: {
+      type: "MultiLineString" as const,
+      coordinates: links.filter((l) => l[2] === i).map(([a, b]) => [at[a], at[b]]),
+    },
+  })),
+});
+
+const areaNames = {
+  type: "FeatureCollection" as const,
+  features: areas.map(({ name, at }) => ({
+    type: "Feature" as const,
+    properties: { name },
+    geometry: { type: "Point" as const, coordinates: at },
+  })),
+};
+
+const shortcutNames = {
+  type: "FeatureCollection" as const,
+  features: shortcuts.map(({ name, line }) => ({
+    type: "Feature" as const,
+    properties: { name },
+    geometry: { type: "LineString" as const, coordinates: line },
+  })),
+};
+
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isLight = () => document.documentElement.getAttribute("data-theme") === "light";
 
@@ -112,9 +146,13 @@ export function CampusMap() {
   const [ready, setReady] = useState<Ready | null>(null);
   const [trouble, setTrouble] = useState<Trouble>(null);
   const [tilt, setTilt] = useState<boolean | null>(null); // null = as chosen in Settings
+  const [orbit, setOrbit] = useState<string | null>(null); // the 3D building being looked around
   const [opened, setOpened] = useState<Panel>(NONE);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [modelled, setModelled] = useState<string[]>([]); // places whose real 3D building is showing
+  const [walking, setWalking] = useState<{ at: LngLat; facing: number } | null>(null); // the eye-level view, when open
+  const models = useRef<ModelLayer | null>(null);
   const latestPlan = useRef(0);
 
   const places = usePlaces();
@@ -150,8 +188,17 @@ export function CampusMap() {
     const place = pin && places.find((p) => p.id === pin.properties.id);
     if (place) return show(place);
 
-    const building = m.queryRenderedFeatures(event.point, { layers: ["buildings-3d"] })[0]?.properties;
-    if (!building) return open(NONE);
+    const building = m.queryRenderedFeatures(event.point, { layers: ["model-taps", "buildings-3d"] })[0]?.properties;
+    if (!building) {
+      // A few real buildings have no traced outline yet, so tapping close to their middle counts.
+      const { lng, lat } = event.lngLat;
+      const near = buildingModels.find(({ placeId, at }) => {
+        const p = places.find((it) => it.id === placeId);
+        return p && modelled.includes(placeId) && !outlines(p).length && metresBetween([lng, lat], at) < 22;
+      });
+      const found = near && places.find((p) => p.id === near.placeId);
+      return found ? show(found) : open(NONE);
+    }
     show(
       places.find((p) => outlines(p).includes(String(building.id))) ?? {
         id: `building-${building.id}`,
@@ -186,6 +233,7 @@ export function CampusMap() {
           maxPitch: 70,
           maxBounds: ESUT_BOUNDS,
           attributionControl: { compact: true },
+          canvasContextAttributes: { antialias: true }, // smooth edges on roofs and window frames
           fadeDuration: reducedMotion() ? 0 : 300,
         });
       } catch {
@@ -219,6 +267,29 @@ export function CampusMap() {
     };
   }, []);
 
+  // Roads and paths, then our real 3D buildings, once the map itself is showing.
+  useEffect(() => {
+    if (!map) return;
+    let gone = false;
+    (map.getSource("shortcuts") as GeoJSONSource).setData(shortcutNames);
+    (map.getSource("areas") as GeoJSONSource).setData(areaNames);
+    loadNetwork()
+      .then(({ file }) => {
+        if (!gone) (map.getSource("ways") as GeoJSONSource).setData(waysOf(file));
+      })
+      .catch(() => {});
+    import("@/lib/models")
+      .then(({ modelLayer }) => {
+        if (gone) return;
+        models.current = modelLayer(buildingModels, (id) => setModelled((list) => [...list, id]));
+        map.addLayer(models.current, "model-taps");
+      })
+      .catch(() => {}); // the plain blocks stay
+    return () => {
+      gone = true;
+    };
+  }, [map]);
+
   // If the student already allowed GPS, show where they are straight away.
   useEffect(() => {
     navigator.permissions
@@ -243,6 +314,17 @@ export function CampusMap() {
     const lit = litPlace ? outlines(litPlace) : [];
     map.setPaintProperty("buildings-3d", "fill-extrusion-color", buildingColour(isLight(), lit, named));
   }, [map, places, litPlace]);
+
+  // Hide the plain block wherever the real building stands, and make that building glow when chosen.
+  useEffect(() => {
+    if (!map) return;
+    const real = places.filter((p) => modelled.includes(p.id)).flatMap(outlines);
+    // Models that are not a named place (such as water tanks) say which plain blocks they replace.
+    const extra = buildingModels.filter((m) => modelled.includes(m.placeId)).flatMap((m) => m.hides ?? []);
+    map.setFilter("buildings-3d", blocksExcept([...real, ...extra]));
+    map.setFilter("model-taps", onlyBuildings(real));
+    models.current?.light(litPlace?.id ?? null);
+  }, [map, places, modelled, litPlace]);
 
   const route = trip?.route ?? null;
   useEffect(() => {
@@ -341,9 +423,68 @@ export function CampusMap() {
     map.easeTo({ pitch: next ? TILTED.pitch : 0, bearing: next ? map.getBearing() || TILTED.bearing : 0, duration: 900 });
   }
 
+  // Eye level, standing where the map is looking and facing the way it faces.
+  function walkHere() {
+    if (!map) return;
+    const { lng, lat } = map.getCenter();
+    setWalking({ at: [lng, lat], facing: (map.getBearing() + 360) % 360 });
+  }
+
   function resetView() {
     map?.easeTo({ ...(tilted ? TILTED : FLAT), center: ESUT_CENTER, duration: 900 });
   }
+
+  // ---- Looking around a 3D building ----
+  // One finger turns the camera around the building (left and right) and tilts it (up and
+  // down); two fingers or the mouse wheel go closer. It turns slowly on its own until touched.
+  const orbitPlace = orbit && selected?.id === orbit ? orbit : null;
+  useEffect(() => {
+    if (!map || !orbitPlace) return;
+    const model = buildingModels.find((m) => m.placeId === orbitPlace);
+    if (!model) return;
+    const phone = window.innerWidth < 1024;
+    const sheet = phone ? map.getContainer().clientHeight * 0.42 : 0;
+    map.easeTo({ center: model.at, zoom: Math.max(18.6, map.getZoom()), pitch: 62, padding: { top: 0, bottom: sheet, left: 0, right: 0 }, duration: 900 });
+    map.dragPan.disable();
+    map.scrollZoom.enable({ around: "center" });
+    map.touchZoomRotate.enable({ around: "center" });
+    const box = map.getCanvasContainer();
+    const fingers = new Map<number, { x: number; y: number }>();
+    let spinning = true;
+    let frame = 0;
+    const spin = () => {
+      if (spinning && !map.isMoving()) map.setBearing(map.getBearing() + 0.12);
+      frame = requestAnimationFrame(spin);
+    };
+    const start = window.setTimeout(() => (frame = requestAnimationFrame(spin)), 1000);
+    const down = (e: PointerEvent) => {
+      spinning = false;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    };
+    const move = (e: PointerEvent) => {
+      const last = fingers.get(e.pointerId);
+      if (!last || fingers.size !== 1) return;
+      map.jumpTo({ bearing: map.getBearing() - (e.clientX - last.x) * 0.35, pitch: Math.min(70, Math.max(0, map.getPitch() - (e.clientY - last.y) * 0.25)) });
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    };
+    const up = (e: PointerEvent) => fingers.delete(e.pointerId);
+    box.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.clearTimeout(start);
+      cancelAnimationFrame(frame);
+      box.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      map.dragPan.enable();
+      map.scrollZoom.enable(); // without options it zooms around the finger again
+      map.touchZoomRotate.enable();
+      map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400 });
+    };
+  }, [map, orbitPlace]);
 
   // ---- Directions ----
 
@@ -468,6 +609,9 @@ export function CampusMap() {
           <MapButton onClick={toggleView} label={tilted ? "Switch to flat map" : "Switch to 3D map"}>
             {tilted ? <Square aria-hidden size={20} /> : <Box aria-hidden size={20} />}
           </MapButton>
+          <MapButton onClick={walkHere} label="Walk around at eye level (first person and Explore)">
+            <Footprints aria-hidden size={20} />
+          </MapButton>
           <MapButton onClick={resetView} label="Back to campus centre">
             <School aria-hidden size={20} />
           </MapButton>
@@ -517,6 +661,7 @@ export function CampusMap() {
           place={panel.place}
           me={me}
           onDirections={() => void plan(panel.place, "me")}
+          onLookAround={buildingModels.some((m) => m.placeId === panel.place.id) ? () => setOrbit(panel.place.id) : undefined}
           onEdit={() => open({ kind: "edit", place: panel.place })}
           onClose={() => open(NONE)}
         />
@@ -566,6 +711,23 @@ export function CampusMap() {
             {trouble === "unsupported" && "This phone can't show the 3D map. A simpler map for older phones is planned."}
           </p>
         </div>
+      ) : null}
+      {walking ? (
+        <WalkView
+          start={walking}
+          models={buildingModels}
+          hidden={[
+            ...places.filter((p) => buildingModels.some((m) => m.placeId === p.id)).flatMap(outlines),
+            ...buildingModels.flatMap((m) => m.hides ?? []),
+          ]}
+          labels={buildingModels.flatMap((m, i) => {
+            const place = places.find((p) => p.id === m.placeId);
+            const first = buildingModels.findIndex((it) => it.placeId === m.placeId) === i; // one name per building
+            return place && first ? [{ name: place.name, at: m.at }] : [];
+          })}
+          campusCentre={ESUT_CENTER}
+          onClose={() => setWalking(null)}
+        />
       ) : null}
     </div>
   );
