@@ -130,7 +130,7 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
     // founder's videos. Made by the ground painter kept with the 3D model scripts.
     ground: {
       type: "raster",
-      tiles: ["/ground/{z}/{x}/{y}.webp"],
+      tiles: ["/ground/{z}/{x}/{y}.webp?v=2"], // bump v when the ground is repainted, so phones drop old copies
       tileSize: 256,
       minzoom: 14,
       maxzoom: 18,

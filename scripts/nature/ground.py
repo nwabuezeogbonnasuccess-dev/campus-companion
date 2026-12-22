@@ -14,7 +14,7 @@ def vnoise(shape,cell,seed):
     r=np.random.default_rng(seed);gy=shape[0]//cell+3;gx=shape[1]//cell+3;g=r.random((gy,gx))
     return nd.zoom(g,cell,order=3)[:shape[0],:shape[1]]
 def hexc(h):return np.array([int(h[i:i+2],16) for i in (1,3,5)],float)
-COL={'bare':('#a8683a','#8f5530','#b97b4a'),'dry':('#8a6e4a','#6e5539','#a08560'),'green':('#56602f','#37431d','#727540'),'burnt':('#4f4238','#33291f','#6f6152'),'built':('#b88a62','#9c7150','#c99d77')}
+COL={'bare':('#a8683a','#8f5530','#b97b4a'),'dry':('#8a6e4a','#6e5539','#a08560'),'green':('#56602f','#37431d','#727540'),'burnt':('#7a6c43','#5c5230','#958656'),'built':('#b88a62','#9c7150','#c99d77')}
 BMASK=None
 def tile(z,x,y,size=256):
     # web-mercator metres of each pixel centre
@@ -47,7 +47,7 @@ def tile(z,x,y,size=256):
         t=np.clip(.5+.5*(mid-.5)+.55*(big-.5)+.28*(fine-.5)*(1 if mpp<1.5 else .3),0,1)
         if k=='dry':t=np.clip(t+.22*(streak-.5)*(mpp<1.5),0,1)
         if k=='green':t=np.clip(t-.25*(wnoise(1.6,5)>.62),0,1)
-        if k=='burnt':t=np.clip(t+.5*(wnoise(.5,6)>.8),0,1)
+        if k=='burnt':t=np.clip(t+.22*(streak-.5)*(mpp<1.5),0,1)  # burnt ground is shown as grass
         col=np.where(t[...,None]<.5,dk+(base-dk)*(t[...,None]*2),base+(lt-base)*((t[...,None]-.5)*2))
         out+=col*wt[...,None]
     # fade out at the edge of the data

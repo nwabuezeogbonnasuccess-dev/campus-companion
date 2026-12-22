@@ -93,7 +93,7 @@ async function groundPiece(spec: (typeof GROUND)[number], paths: PathsFile | nul
   const jobs: Promise<void>[] = [];
   for (let x = x0; x <= x1; x++)
     for (let y = y0; y <= y1; y++)
-      jobs.push(image(`/ground/${zoom}/${x}/${y}.webp`).then((img) => void (img && pen.drawImage(img, (x - x0) * 256, (y - y0) * 256))));
+      jobs.push(image(`/ground/${zoom}/${x}/${y}.webp?v=2`).then((img) => void (img && pen.drawImage(img, (x - x0) * 256, (y - y0) * 256))));
   await Promise.all(jobs);
 
   // Corners of the picture, in map degrees and then in local metres.

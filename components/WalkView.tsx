@@ -237,7 +237,7 @@ export function WalkView({
       ) : null}
 
       <p className="pointer-events-none absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-w-56 rounded-xl bg-page/85 px-3 py-2 text-right text-xs">
-        Draft view. Trees are placed from a satellite image, so not every tree stands exactly where it really is.
+        Draft view. Only trees seen in our campus videos are shown so far, placed by eye, so some may be a few steps off.
       </p>
     </div>
   );
