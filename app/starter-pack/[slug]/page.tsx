@@ -17,5 +17,5 @@ export default async function Page({ params }: PageProps<"/starter-pack/[slug]">
   const { slug } = await params;
   const guide = starterGuides.find((g) => g.slug === slug);
   if (!guide) notFound();
-  return <GuidePage guide={guide} back={{ href: "/starter-pack", label: "Academic starter pack" }} />;
+  return <GuidePage guide={guide} back={{ href: "/starter-pack", label: "Academics" }} />;
 }

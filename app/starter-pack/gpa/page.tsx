@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "GPA calculator" };
 
 export default function Page() {
   return (
-    <PageShell title="GPA calculator" above={<BackLink href="/starter-pack" label="Academic starter pack" />}>
+    <PageShell title="GPA calculator" above={<BackLink href="/starter-pack" label="Academics" />}>
       <GpaCalculator />
     </PageShell>
   );

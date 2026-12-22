@@ -16,10 +16,10 @@ export function AskForm({ title, subject, hint }: { title: string; subject: stri
         e.preventDefault();
         window.location.href = href;
       }}
-      className="rounded-2xl bg-surface px-5 py-5"
+      className="rounded-3xl bg-laterite/12 p-5 ring-1 ring-laterite/35 sm:p-6"
     >
       <label>
-        <span className="font-display text-lg font-bold">{title}</span>
+        <span className="font-display text-xl font-bold">{title}</span>
         <textarea
           required
           rows={3}

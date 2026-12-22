@@ -15,13 +15,30 @@ const ARRIVED_M = 15;
 const OFF_ROUTE_M = 30; // further than this from the line, three times in a row = wrong way
 const PREVIEW_TICK_MS = 50;
 
-function speak(text: string) {
-  if (!settings.get().voice || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const words = new SpeechSynthesisUtterance(text);
-  words.lang = "en-GB";
-  window.speechSynthesis.speak(words);
+// The clearest English voice the phone has: Nigerian English first, then British, then any.
+function englishVoice(): SpeechSynthesisVoice | null {
+  const all = window.speechSynthesis.getVoices();
+  for (const lang of ["en-NG", "en-GB", "en-US"]) {
+    const v = all.find((x) => x.lang.replace("_", "-") === lang);
+    if (v) return v;
+  }
+  return all.find((x) => x.lang.startsWith("en")) ?? null;
 }
+
+// Say a direction. Each one waits for the one before to finish instead of cutting it off
+// mid-word; only "urgent" ones (arrived, finding a new way) replace what is being said.
+function speak(text: string, urgent = false) {
+  if (!settings.get().voice || !("speechSynthesis" in window)) return;
+  const talk = window.speechSynthesis;
+  if (urgent) talk.cancel();
+  const words = new SpeechSynthesisUtterance(text);
+  const voice = englishVoice();
+  if (voice) words.voice = voice;
+  words.lang = voice?.lang ?? "en-GB";
+  words.rate = 0.95;
+  talk.speak(words);
+}
+const talking = () => "speechSynthesis" in window && settings.get().voice && window.speechSynthesis.speaking;
 
 // Live walking directions: follows you (or a pretend walker, in preview),
 // says each turn, and asks for a new route when you leave the line.
@@ -72,7 +89,7 @@ export function Walk({
     if (preview ? total - here.at < 1 : metresBetween(p, end) < ARRIVED_M) {
       setArrived(true);
       if (following) map.easeTo({ center: p, duration: preview ? 0 : 900 });
-      speak(`You have arrived at ${destination}`);
+      speak(`You have arrived at ${destination}`, true);
       return;
     }
 
@@ -80,7 +97,7 @@ export function Walk({
     strayed.current = here.off > Math.max(OFF_ROUTE_M, accuracy * 1.3) ? strayed.current + 1 : 0;
     if (!preview && strayed.current >= 3) {
       strayed.current = 0;
-      speak("Finding a new way");
+      speak("Finding a new way", true);
       onReroute(p);
       return;
     }
@@ -128,6 +145,7 @@ export function Walk({
     const metresPerTick = Math.max(0.4, Math.min(1.5, total / 500)); // long walks play faster
     let metres = 0;
     const timer = setInterval(() => {
+      if (talking()) return; // the pretend walker waits while a direction is being said
       metres = Math.min(total, metres + metresPerTick);
       const p = pointAlong(route, metres);
       marker.setLngLat(p);

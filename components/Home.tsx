@@ -60,7 +60,7 @@ export function Home() {
             fill
             priority
             sizes="100vw"
-            className="object-cover object-[50%_40%]"
+            className="home-drift object-cover object-[50%_40%]"
           />
           {/* fades the picture into the page, so the words below it stay easy to read */}
           <div className="absolute inset-0 bg-gradient-to-b from-page/70 via-page/5 to-page" />

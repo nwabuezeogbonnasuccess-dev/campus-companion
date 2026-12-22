@@ -8,6 +8,17 @@ export const notices: Notice[] = [];
 // What changed in the app itself. Newest first.
 export const appChanges: { date: string; changes: string[] }[] = [
   {
+    date: "2026-12-22",
+    changes: [
+      "A home screen, with Got a class? to get directions to your hall",
+      "Walk around campus at eye level, with grass and trees from our own videos",
+      "Choose a faster pace in the walking view",
+      "Voice directions no longer cut themselves off",
+      "A fresh look for every page",
+    ],
+  },
+  { date: "2026-12-21", changes: ["Real 3D buildings made from our campus videos, starting with Hall B and Management Sciences"] },
+  {
     date: "2026-12-19",
     changes: [
       "Search the map, and tap any building to open it",

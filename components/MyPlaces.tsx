@@ -28,10 +28,15 @@ export function MyPlaces() {
   if (!list.length) {
     return (
       <>
-        <p className="text-lg">You haven&apos;t added any places yet. Tap a building on the map and name it.</p>
+        <div className="rounded-3xl border border-dashed border-line p-5">
+          <p className="font-display text-2xl font-bold">Nothing here yet</p>
+          <p className="mt-2 text-lg text-muted">
+            Tap any building on the map to name it, or save a spot like your hostel or your favourite place to eat.
+          </p>
+        </div>
         <Link
           href="/map"
-          className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise"
+          className="press mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise"
         >
           <MapPinPlus aria-hidden size={18} /> Open the map
         </Link>
@@ -41,12 +46,12 @@ export function MyPlaces() {
 
   return (
     <>
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="space-y-2">
         {list.map((p) => {
           const Icon = categoryIcons[p.category];
           return (
             <li key={p.id}>
-              <Link href={placeLink(p)} className="flex min-h-16 items-center gap-4 py-3">
+              <Link href={placeLink(p)} className="press flex min-h-16 items-center gap-4 rounded-2xl bg-surface px-4 py-3">
                 <Icon aria-hidden size={20} className="shrink-0 text-sunrise-ink" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{p.name}</span>

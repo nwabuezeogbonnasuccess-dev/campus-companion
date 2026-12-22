@@ -82,7 +82,7 @@ export function Button({
     <button
       type="button"
       {...rest}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-semibold disabled:opacity-50 ${looks[look]} ${className}`}
+      className={`press inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-semibold disabled:opacity-50 ${looks[look]} ${className}`}
     >
       {children}
     </button>

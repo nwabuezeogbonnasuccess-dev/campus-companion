@@ -36,7 +36,7 @@ export function Timetable() {
             type="button"
             aria-pressed={day === i + 1}
             onClick={() => setChosen(i + 1)}
-            className={`min-h-12 shrink-0 rounded-full px-4 font-semibold ${
+            className={`press min-h-12 shrink-0 rounded-full px-4 font-semibold transition-colors duration-200 ${
               day === i + 1 ? "bg-sunrise text-on-sunrise" : "bg-surface ring-1 ring-line"
             }`}
           >
@@ -45,11 +45,11 @@ export function Timetable() {
         ))}
       </div>
 
-      <h2 className="mt-8 font-display text-xl font-bold">{days[day - 1]}</h2>
+      <h2 className="mt-8 font-display text-2xl font-bold">{days[day - 1]}</h2>
       {list.length ? (
-        <ul className="mt-2 divide-y divide-line border-y border-line">
+        <ul className="mt-3 space-y-2">
           {list.map((l) => (
-            <li key={l.id} className="flex items-center gap-4 py-3">
+            <li key={l.id} className="flex items-center gap-4 rounded-2xl border-l-4 border-sunrise bg-surface py-3 pl-4">
               <p className="w-14 shrink-0 leading-tight">
                 <span className="block font-semibold">{l.start}</span>
                 <span className="block text-sm text-muted">{l.end}</span>
@@ -59,7 +59,7 @@ export function Timetable() {
                 {l.venue ? (
                   <Link
                     href={`/map#find=${encodeURIComponent(l.venue)}`}
-                    className="inline-flex min-h-9 items-center gap-1.5 text-sunrise-ink"
+                    className="press inline-flex min-h-9 items-center gap-1.5 font-semibold text-sunrise-ink"
                   >
                     <MapPin aria-hidden size={16} /> {l.venue}
                   </Link>
@@ -77,7 +77,7 @@ export function Timetable() {
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-muted">No classes added for {days[day - 1]}.</p>
+        <p className="mt-2 text-lg text-muted">No classes added for {days[day - 1]}.</p>
       )}
 
       {adding ? (

@@ -12,7 +12,7 @@ import { applyTextSize } from "@/lib/theme";
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-12">
-      <h2 className="font-display text-xl font-bold">{title}</h2>
+      <h2 className="font-display text-2xl font-bold">{title}</h2>
       <div className="mt-3 divide-y divide-line border-y border-line">{children}</div>
     </section>
   );
@@ -38,7 +38,7 @@ function Choice<K extends "view" | "pace" | "text">({
         {options.map(([value, text]) => (
           <label
             key={value}
-            className={`flex min-h-11 cursor-pointer items-center rounded-full px-4 font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-sunrise ${
+            className={`flex min-h-11 cursor-pointer items-center rounded-full px-4 font-semibold transition-colors duration-200 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-sunrise ${
               current === value ? "bg-sunrise text-on-sunrise" : "text-muted"
             }`}
           >
@@ -77,9 +77,11 @@ function Switch({ name, label, detail }: { name: "voice" | "awake"; label: strin
       />
       <span
         aria-hidden
-        className={`flex h-8 w-14 shrink-0 items-center rounded-full p-1 ring-1 ring-line peer-focus-visible:outline-3 peer-focus-visible:outline-sunrise ${on ? "justify-end bg-sunrise" : "bg-surface"}`}
+        className={`flex h-8 w-14 shrink-0 items-center rounded-full p-1 ring-1 ring-line transition-colors duration-200 peer-focus-visible:outline-3 peer-focus-visible:outline-sunrise ${on ? "bg-sunrise" : "bg-surface"}`}
       >
-        <span className={`size-6 rounded-full ${on ? "bg-on-sunrise" : "bg-muted"}`} />
+        <span
+          className={`size-6 rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none ${on ? "translate-x-6 bg-on-sunrise" : "bg-muted"}`}
+        />
       </span>
     </label>
   );

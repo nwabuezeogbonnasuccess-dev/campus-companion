@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "My timetable" };
 
 export default function Page() {
   return (
-    <PageShell title="My timetable" above={<BackLink href="/starter-pack" label="Academic starter pack" />}>
+    <PageShell title="My timetable" above={<BackLink href="/starter-pack" label="Academics" />}>
       <Timetable />
     </PageShell>
   );

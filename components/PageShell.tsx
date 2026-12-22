@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 // The standard layout for a page: a big title, a short intro, then the content.
+// The title rises in as the page opens and the rest follows a moment later.
 // Extra space at the bottom keeps content clear of the phone's bottom menu.
 // `above` sits over the title, for a "back" link.
 export function PageShell({
@@ -10,16 +11,18 @@ export function PageShell({
   children,
 }: {
   title: string;
-  intro?: string;
+  intro?: ReactNode;
   above?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32 sm:px-8 lg:pt-12 lg:pb-16">
       {above}
-      <h1 className="font-display text-4xl leading-none font-extrabold tracking-[-0.02em] sm:text-5xl">{title}</h1>
-      {intro ? <p className="mt-4 max-w-[52ch] text-lg text-muted">{intro}</p> : null}
-      {children ? <div className="mt-8">{children}</div> : null}
+      <h1 className="page-title font-display text-[clamp(2.6rem,11vw,4rem)] leading-[0.92] font-extrabold tracking-[-0.03em]">
+        {title}
+      </h1>
+      {intro ? <p className="page-body mt-4 max-w-[46ch] text-lg text-muted">{intro}</p> : null}
+      {children ? <div className="page-body mt-8">{children}</div> : null}
     </div>
   );
 }

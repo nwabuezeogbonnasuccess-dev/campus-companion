@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Moon, Smartphone, Sun, type LucideIcon } from "lucide-react";
+import { Check, Moon, Smartphone, Sun, type LucideIcon } from "lucide-react";
 import { applyTheme, THEME_KEY, type ThemeChoice } from "@/lib/theme";
 
 const options: { value: ThemeChoice; label: string; detail: string; icon: LucideIcon }[] = [
@@ -37,15 +37,15 @@ export function ThemeChooser() {
 
   return (
     <fieldset>
-      <legend className="font-display text-xl font-bold">Appearance</legend>
+      <legend className="font-display text-2xl font-bold">Appearance</legend>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {options.map(({ value, label, detail, icon: Icon }) => {
           const selected = choice === value;
           return (
             <label
               key={value}
-              className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3.5 transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sunrise ${
-                selected ? "border-sunrise bg-surface" : "border-line hover:border-muted"
+              className={`press flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3.5 transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sunrise ${
+                selected ? "border-sunrise bg-sunrise/15" : "border-line"
               }`}
             >
               <input
@@ -57,10 +57,15 @@ export function ThemeChooser() {
                 className="sr-only"
               />
               <Icon aria-hidden size={22} className={selected ? "text-sunrise-ink" : "text-muted"} />
-              <span>
+              <span className="flex-1">
                 <span className="block font-semibold">{label}</span>
                 <span className="block text-sm text-muted">{detail}</span>
               </span>
+              {selected ? (
+                <span className="grid size-7 place-items-center rounded-full bg-sunrise text-on-sunrise">
+                  <Check aria-hidden size={16} strokeWidth={3} />
+                </span>
+              ) : null}
             </label>
           );
         })}
