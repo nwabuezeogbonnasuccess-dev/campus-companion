@@ -55,7 +55,19 @@ export function searchPlaces(places: Place[], query: string): Place[] {
   return rank(places, query, (p) => [
     [p.name, 5],
     [[...(p.otherNames ?? []), ...(p.searchWords ?? [])].join(" "), 4],
+    [(p.departments ?? []).join(" "), 4],
+    [p.partOf ?? "", 3],
     [categories[p.category], 2],
     [p.about ?? "", 1],
   ]);
+}
+
+// The department a search found, when the typed words fit one of a faculty's departments
+// better than its own name, so the result can say "Accountancy is here".
+export function departmentFound(place: Place, query: string): string | null {
+  const words = plain(query).split(" ").filter(Boolean);
+  if (!words.length || !place.departments) return null;
+  const fitsAll = (text: string) => words.every((word) => fit(word, plain(text)) >= 3);
+  if (fitsAll([place.name, ...(place.otherNames ?? [])].join(" "))) return null;
+  return place.departments.find(fitsAll) ?? null;
 }

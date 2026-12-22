@@ -89,16 +89,18 @@ export function Button({
   );
 }
 
-// One tappable line in a list: icon, name, small detail.
+// One tappable line in a list: icon, name, small detail, and an optional note on why it matched.
 export function Row({
   icon: Icon,
   title,
   detail,
+  hint,
   onClick,
 }: {
   icon: LucideIcon;
   title: string;
   detail?: string;
+  hint?: string;
   onClick: () => void;
 }) {
   return (
@@ -108,7 +110,8 @@ export function Row({
           <Icon aria-hidden size={18} strokeWidth={2.25} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{title}</span>
+          <span className="block font-semibold leading-snug">{title}</span>
+          {hint ? <span className="block truncate text-sm font-semibold text-sunrise-ink">{hint}</span> : null}
           {detail ? <span className="block truncate text-sm text-muted">{detail}</span> : null}
         </span>
       </button>

@@ -5,7 +5,7 @@ import { ArrowLeft, Crosshair, LocateFixed, MapPinPlus, X } from "lucide-react";
 import { categoryIcons, Row } from "@/components/map/bits";
 import { formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { categories, recentIds, savedIds, type Category, type Place } from "@/lib/places";
-import { searchPlaces } from "@/lib/search";
+import { departmentFound, searchPlaces } from "@/lib/search";
 
 // Full-screen search. Used to find a place, and to choose where a walk starts from.
 export function SearchPanel({
@@ -45,19 +45,26 @@ export function SearchPanel({
   const savedPlaces = byId(saved);
   const recentPlaces = byId(recent).filter((p) => !saved.includes(p.id));
 
+  // Under each name: what it is (a faculty says how many departments), and how far.
+  const detail = (p: Place) => {
+    const what = p.departments?.length ? `${p.departments.length} departments` : categories[p.category];
+    return me ? `${what}, ${formatDistance(metresBetween(me, [p.lng, p.lat]))}` : what;
+  };
   const list = (items: Place[]) => (
     <ul className="divide-y divide-line">
-      {items.map((p) => (
-        <Row
-          key={p.id}
-          icon={categoryIcons[p.category]}
-          title={p.name}
-          detail={
-            me ? `${categories[p.category]}, ${formatDistance(metresBetween(me, [p.lng, p.lat]))}` : categories[p.category]
-          }
-          onClick={() => onPick(p)}
-        />
-      ))}
+      {items.map((p) => {
+        const found = typed ? departmentFound(p, typed) : null;
+        return (
+          <Row
+            key={p.id}
+            icon={categoryIcons[p.category]}
+            title={p.name}
+            hint={found ? `Department of ${found} is here` : undefined}
+            detail={detail(p)}
+            onClick={() => onPick(p)}
+          />
+        );
+      })}
     </ul>
   );
 

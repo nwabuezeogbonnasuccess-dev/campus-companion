@@ -49,6 +49,8 @@ export type Place = {
   otherNames?: string[]; // nicknames and short forms students use
   searchWords?: string[]; // extra words that find it in search, never shown
   about?: string;
+  partOf?: string; // the bigger group it belongs to, such as "FANS"
+  departments?: string[]; // official department names, from esut.edu.ng
   floors?: number;
   hours?: string;
   price?: string;

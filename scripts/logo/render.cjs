@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script, run with node */
 // Turns the logo SVGs into the PNG icons phones need. Run: node scripts/logo/render.cjs
 // Needs puppeteer-core (npm i -D puppeteer-core) and Chrome installed.
 const p = require("puppeteer-core");

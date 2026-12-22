@@ -10,6 +10,9 @@
 // The first 46 places (21 Dec 2026) come from the founder's videos, signboards and memory,
 // matched to a satellite picture. None has a date yet: each one still needs that check.
 //
+// Faculty names and department lists (22 Dec 2026) come from esut.edu.ng/faculty/.
+// Which block holds which department is not known yet, so departments are listed per faculty.
+//
 // What one entry looks like (the lines marked * are required):
 //
 //   {
@@ -34,22 +37,28 @@ import type { Place } from "@/lib/places";
 export const teamPlaces: Place[] = [
   {
     id: "fans",
-    name: "Faculty of Applied Natural Sciences (FANS)",
+    name: "Faculty of Applied Physical Sciences",
     category: "faculty",
     lng: 7.539121, lat: 6.308255,
     source: "team",
     buildingId: "ai/7.53884,6.30850",
     buildingParts: ["ai/7.53898,6.30859", "ai/7.53916,6.30848", "ai/7.53907,6.30824", "ai/7.53940,6.30812", "ai/7.53936,6.30829", "ai/7.53933,6.30798"],
-    searchWords: ["Physical Sciences"],
+    searchWords: ["Physical Sciences", "Applied Natural Sciences"],
+    otherNames: ["FANS", "Faculty of Physical Sciences"],
+    departments: ["Industrial Physics", "Industrial Mathematics and Applied Statistics", "Industrial Chemistry", "Geology and Mining", "Computer Science"],
+    partOf: "FANS, the Faculty of Applied Natural Sciences, with Applied Biological Sciences",
   },
   {
     id: "biological-sciences",
-    name: "Faculty of Biological Sciences",
+    name: "Faculty of Applied Biological Sciences",
     category: "faculty",
     lng: 7.540247, lat: 6.309028,
     source: "team",
     buildingId: "ai/7.54037,6.30902",
-    searchWords: ["Biology"],
+    searchWords: ["Biology", "FANS", "Applied Natural Sciences"],
+    otherNames: ["FANS extension", "Faculty of Biological Sciences"],
+    departments: ["Microbiology", "Applied Microbiology and Brewing", "Applied Biology and Biotechnology", "Applied Biochemistry"],
+    partOf: "FANS, the Faculty of Applied Natural Sciences, with Applied Physical Sciences",
   },
   {
     id: "education",
@@ -59,6 +68,7 @@ export const teamPlaces: Place[] = [
     source: "team",
     buildingId: "ai/7.54001,6.30727",
     buildingParts: ["ai/7.53987,6.30718", "ai/7.54010,6.30694", "ai/7.54024,6.30713", "ai/7.54038,6.30699", "ai/7.54040,6.30678"],
+    departments: ["Technology and Vocational Education", "Science Education", "Library and Information Science", "Human Kinetics and Health Education", "Guidance and Counselling", "Educational Management", "Educational Foundations", "Adult Education"],
   },
   {
     id: "engineering",
@@ -67,6 +77,7 @@ export const teamPlaces: Place[] = [
     lng: 7.544292, lat: 6.302737,
     source: "team",
     about: "A row of several buildings. We do not know yet which department is in which one.",
+    departments: ["Biomedical Engineering", "Mechatronics Engineering", "Metallurgical and Materials Engineering", "Mechanical and Production Engineering", "Electrical and Electronics Engineering", "Computer Engineering", "Civil Engineering", "Chemical Engineering", "Agricultural and Bioresource Engineering"],
   },
   {
     id: "environmental-sciences",
@@ -78,6 +89,7 @@ export const teamPlaces: Place[] = [
     buildingParts: ["ai/7.53967,6.30631", "ai/7.53962,6.30603", "ai/7.53985,6.30633", "ai/7.53990,6.30609", "ai/7.54000,6.30643"],
     otherNames: ["FES"],
     about: "The main building. The annex is across the road.",
+    departments: ["Urban and Regional Planning", "Surveying and Geo-informatics", "Quantity Surveying", "Geography and Meteorology", "Estate Management", "Building", "Architecture"],
   },
   {
     id: "environmental-annex",
@@ -98,6 +110,7 @@ export const teamPlaces: Place[] = [
     buildingId: "ai/7.53627,6.30721",
     buildingParts: ["ai/7.53623,6.30697", "ai/7.53635,6.30683", "ai/7.53646,6.30717", "ai/7.53647,6.30691", "ai/7.53664,6.30706"],
     about: "The moot court is right beside it.",
+    departments: ["International Law and Jurisprudence", "Business Law", "Private and Property Law", "Public Law"],
   },
   {
     id: "moot-court",
@@ -118,7 +131,9 @@ export const teamPlaces: Place[] = [
     buildingId: "ai/7.53989,6.30409",
     buildingParts: ["ai/7.53986,6.30475", "ai/7.53987,6.30442", "ai/7.54004,6.30412", "ai/7.54011,6.30443", "ai/7.54011,6.30426", "ai/7.54003,6.30473"],
     searchWords: ["Management"],
-    about: "Opposite Hall B.",
+    about: "Opposite Hall B. Which departments use Block A is not known yet.",
+    departments: ["Public Administration", "Mass Communication", "Marketing", "Insurance and Risk Management", "Cooperative and Rural Development", "Business Administration", "Banking and Finance", "Accountancy"],
+    partOf: "Faculty of Management Sciences",
   },
   {
     id: "management-sciences-b",
@@ -129,6 +144,9 @@ export const teamPlaces: Place[] = [
     buildingId: "ai/7.53822,6.30578",
     buildingParts: ["ai/7.53845,6.30570", "ai/7.53863,6.30542"],
     searchWords: ["Management"],
+    about: "Which departments use Block B is not known yet.",
+    departments: ["Public Administration", "Mass Communication", "Marketing", "Insurance and Risk Management", "Cooperative and Rural Development", "Business Administration", "Banking and Finance", "Accountancy"],
+    partOf: "Faculty of Management Sciences",
   },
   {
     id: "social-sciences",
@@ -139,16 +157,19 @@ export const teamPlaces: Place[] = [
     buildingId: "ai/7.53625,6.30601",
     buildingParts: ["ai/7.53613,6.30629", "ai/7.53629,6.30623", "ai/7.53655,6.30594", "ai/7.53648,6.30621"],
     searchWords: ["Social Science", "Arts"],
+    departments: ["English and Literary Studies", "Sociology and Anthropology", "Psychology", "Political Science", "Economics"],
   },
   {
     id: "allied-health",
-    name: "Allied Health Sciences",
+    name: "Faculty of Allied Health Sciences",
     category: "faculty",
     lng: 7.540784, lat: 6.313134,
     source: "team",
     buildingId: "ai/7.54056,6.31317",
     buildingParts: ["ai/7.54083,6.31328", "ai/7.54062,6.31341", "ai/7.54067,6.31367", "ai/7.54086,6.31265", "ai/7.54104,6.31284", "ai/7.54118,6.31318", "ai/7.54141,6.31311"],
-    searchWords: ["Health Sciences"],
+    searchWords: ["Health Sciences", "Faculty of Health Sciences", "Allied Medical Sciences", "Faculty of Pharmaceutical Sciences", "Pharmacy", "Pharmaceutical Sciences"],
+    departments: ["Nursing Sciences", "Medical Laboratory Science", "Public Health", "Radiography and Radiological Sciences", "Human Nutrition and Dietetics", "Pharmacology", "Clinical Pharmacy and Pharmacy Management", "Pharmaceutical Microbiology and Biotechnology", "Pharmacognosy and Environmental Medicine", "Pharmaceutical and Medicinal Chemistry", "Pharmacology and Toxicology", "Pharmaceutics and Pharmaceutical Technology"],
+    about: "The biggest faculty building at ESUT. Every health course except Medicine and Anatomy is taught here, including Pharmacy (the Faculty of Pharmaceutical Sciences).",
   },
   {
     id: "mass-communication",
@@ -157,6 +178,8 @@ export const teamPlaces: Place[] = [
     lng: 7.537984, lat: 6.305269,
     source: "team",
     otherNames: ["Mass Comm"],
+    searchWords: ["Management Sciences", "Journalism"],
+    partOf: "Faculty of Management Sciences",
   },
   {
     id: "pg-school",
@@ -170,13 +193,14 @@ export const teamPlaces: Place[] = [
   },
   {
     id: "entrepreneurship",
-    name: "Entrepreneurship Development Centre",
+    name: "Centre for Entrepreneurship Development",
     category: "faculty",
     lng: 7.537377, lat: 6.309988,
     source: "team",
     buildingId: "ai/7.53739,6.30995",
     buildingParts: ["ai/7.53753,6.31010"],
     searchWords: ["Entrepreneurship Center"],
+    otherNames: ["Entrepreneurship Development Centre"],
   },
   {
     id: "gst-complex",
@@ -213,6 +237,17 @@ export const teamPlaces: Place[] = [
     source: "team",
     buildingId: "ai/7.53730,6.30619",
     buildingParts: ["ai/7.53745,6.30628"],
+  },
+  {
+    id: "mme-hall",
+    name: "MME Hall",
+    category: "lecture",
+    lng: 7.540627, lat: 6.304593,
+    source: "team",
+    buildingId: "ai/7.54060,6.30457",
+    buildingParts: ["ai/7.54041,6.30447", "ai/7.54051,6.30467", "ai/7.54078,6.30444", "ai/7.54079,6.30484", "ai/7.54088,6.30459"],
+    searchWords: ["Metallurgical and Materials Engineering", "Lecture hall"],
+    about: "A lecture hall behind the Faculty of Management Sciences, Block A. Its blocks are joined into one building.",
   },
   {
     id: "julius-onah",
@@ -427,13 +462,14 @@ export const teamPlaces: Place[] = [
   },
   {
     id: "church",
-    name: "Church",
+    name: "Methodist Church",
     category: "worship",
     lng: 7.538933, lat: 6.303483,
     source: "team",
     buildingId: "ai/7.53895,6.30348",
     buildingParts: ["ai/7.53909,6.30329"],
     about: "Beside Peter Mbah Auditorium.",
+    searchWords: ["Church", "Methodist", "Worship"],
   },
   {
     id: "fans-field",

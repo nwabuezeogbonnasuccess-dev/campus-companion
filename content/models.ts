@@ -35,6 +35,10 @@ export const buildingModels: BuildingModel[] = [
   { placeId: "mass-communication", file: "/models/masscomm.glb", at: [7.537992, 6.305226], turn: -71 },
   { placeId: "hall-c", file: "/models/hallc.glb", at: [7.537304, 6.30618], turn: -63 },
   { placeId: "moot-court", file: "/models/moot.glb", at: [7.535888, 6.306883], turn: 90 },
+  // PG school (video 125011, 22 Dec): the satellite outline turned 40 degrees, so turn it back
+  { placeId: "pg-school", file: "/models/pg-school.glb", at: [7.536609, 6.312063], turn: -40 },
+  // Lady Justice statue in the drive in front of Law: the spot measured for the moot court model from video 121400; look from the founder's picture, 22 Dec
+  { placeId: "law", file: "/models/lady-justice.glb", at: [7.536176, 6.306733], turn: 180 },
   { placeId: "julius-onah", file: "/models/onah.glb", at: [7.536722, 6.307772], turn: -90 },
   { placeId: "peter-mbah", file: "/models/mbah.glb", at: [7.539414, 6.30358], turn: 0 },
   { placeId: "environmental-annex", file: "/models/annex.glb", at: [7.539414, 6.306795], turn: 93 },

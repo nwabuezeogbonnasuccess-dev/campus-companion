@@ -69,6 +69,7 @@ export function PlaceSheet({
         {categories[place.category]}
         {me ? `, ${formatDistance(metresBetween(me, placePoint(place)))} away` : null}
       </p>
+      {place.partOf ? <p className="mt-1 text-sm text-muted">Part of {place.partOf}</p> : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button look="main" className="px-4" onClick={onDirections}>
@@ -102,6 +103,25 @@ export function PlaceSheet({
       </div>
 
       {place.about ? <p className="mt-5 whitespace-pre-line">{place.about}</p> : null}
+      {place.departments?.length ? (
+        <section aria-labelledby={`${place.id}-departments`} className="mt-6">
+          <h3 id={`${place.id}-departments`} className="flex items-baseline gap-2 font-display text-lg font-semibold">
+            Departments
+            <span className="rounded-full bg-surface px-2.5 py-0.5 font-sans text-sm font-semibold text-sunrise-ink">
+              {place.departments.length}
+            </span>
+          </h3>
+          <ul className="mt-3 divide-y divide-line rounded-2xl bg-surface px-4">
+            {place.departments.map((name) => (
+              <li key={name} className="flex items-center gap-3 py-2.5">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-sunrise" />
+                {name}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-muted">From ESUT&apos;s website, esut.edu.ng.</p>
+        </section>
+      ) : null}
       {known.length ? (
         <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           {known.map(([label, value]) => (
