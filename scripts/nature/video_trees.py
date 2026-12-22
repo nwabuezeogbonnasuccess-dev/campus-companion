@@ -31,6 +31,10 @@ TREES = [
     (30, 48, "palm", 8, 3.2, "114032 5:04"),
     (52, 18, "broad", 10, 6, "114032 5:52 big tree over the path by the two water towers"),
     (25, -8, "feathery", 8, 3.5, "114032 6:16 tree ahead on the way into Hall B"),
+    # VID_20261221_124831: FANS field, seen from the road on its south side
+    (-32, 434, "umbrella", 8, 5, "124831 0:02-0:10 spreading tree on the field edge, cars parked by it"),
+    (-8, 435, "umbrella", 7, 4.5, "124831 0:12-0:16 second spreading tree along the roadside"),
+    (18, 434, "feathery", 7, 3.5, "124831 0:20 slimmer tree further along the field edge"),
 ]
 
 # Stretches of footpath lined with tall dry grass in the videos: (west, south, east, north) boxes.

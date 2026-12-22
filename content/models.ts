@@ -40,6 +40,12 @@ export const buildingModels: BuildingModel[] = [
   { placeId: "environmental-annex", file: "/models/annex.glb", at: [7.539414, 6.306795], turn: 93 },
   { placeId: "library", file: "/models/library.glb", at: [7.538249, 6.30449], turn: 180 },
   { placeId: "bookshop", file: "/models/bookshop.glb", at: [7.537034, 6.304165], turn: 53 },
+  // MTN Stand (videos of 20 Dec, 18:04 and 18:07): MTN kiosk, Airtel booth and a white poster stall in a
+  // row facing the road, east to west. Positions along the road are by eye from the videos.
+  { placeId: "network-stands", file: "/models/mtn-stand.glb", at: [7.535448, 6.306499], turn: 0 },
+  // FANS field (video of 21 Dec, 12:48): bare red earth with a plain white goal at each end, no nets.
+  { placeId: "fans-field", file: "/models/goal.glb", at: [7.538928, 6.309243], turn: 0 },
+  { placeId: "fans-field", file: "/models/goal.glb", at: [7.538928, 6.309858], turn: 0 },
   {
     placeId: "management-sciences-b", file: FACULTY, at: [7.538467, 6.305555], turn: 180.8,
     coat: { wall: "#dd9384", entrance: "#dd9384", band: "#e9dfc9", roof: "#e2dfd3", hexRoof: "#e2dfd3", sign: { lines: ["FACULTY OF MANAGEMENT", "SCIENCES BLOCK B"], board: "#dd9384", ink: "#2b2422" } },
