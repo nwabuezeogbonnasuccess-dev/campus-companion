@@ -21,8 +21,8 @@ import { outlines, placePoint, rememberRecent, usePlaces, type Place } from "@/l
 import { findRoute, loadNetwork, type PathsFile, type Route } from "@/lib/routing";
 import { settings } from "@/lib/settings";
 
-const TILTED = { pitch: 60, bearing: -20, zoom: 17.1 };
-const FLAT = { pitch: 0, bearing: 0, zoom: 16.7 };
+const TILTED = { pitch: 60, bearing: -20, zoom: 18.1 }; // close enough that buildings read at a glance (about 200 m across a phone)
+const FLAT = { pitch: 0, bearing: 0, zoom: 17.7 };
 
 type Ready = { map: MapLibreMap; makeMarker: (className: string) => Marker };
 type Trouble = "offline" | "unsupported" | null;
@@ -229,7 +229,7 @@ export function CampusMap() {
           center: ESUT_CENTER,
           ...(settings.get().view === "3d" ? TILTED : FLAT),
           minZoom: 14,
-          maxZoom: 19.5,
+          maxZoom: 21.5, // right up to a building, to see its windows and doors
           maxPitch: 70,
           maxBounds: ESUT_BOUNDS,
           attributionControl: { compact: true },
