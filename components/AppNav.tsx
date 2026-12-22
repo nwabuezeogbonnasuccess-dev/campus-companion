@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, LifeBuoy, Map, Menu, Store, type LucideIcon } from "lucide-react";
+import { BookOpen, House, Map, Menu, Store, type LucideIcon } from "lucide-react";
 import { brand } from "@/lib/brand";
 import { isActive, tabs, type Tab } from "@/lib/nav";
 
 const icons: Record<Tab["icon"], LucideIcon> = {
+  home: House,
   map: Map,
   freshers: BookOpen,
   services: Store,
-  help: LifeBuoy,
   more: Menu,
 };
 

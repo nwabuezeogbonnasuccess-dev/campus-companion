@@ -63,7 +63,7 @@ export function ServiceList() {
       })}
 
       <Link
-        href="/#find="
+        href="/map#find="
         className="mt-10 inline-flex min-h-12 items-center gap-2 rounded-full bg-surface px-5 font-semibold ring-1 ring-line"
       >
         <MapPinPlus aria-hidden size={18} /> Add one you know

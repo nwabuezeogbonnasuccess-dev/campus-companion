@@ -58,7 +58,7 @@ export function Timetable() {
                 <p className="font-display text-lg leading-tight font-semibold">{l.course}</p>
                 {l.venue ? (
                   <Link
-                    href={`/#find=${encodeURIComponent(l.venue)}`}
+                    href={`/map#find=${encodeURIComponent(l.venue)}`}
                     className="inline-flex min-h-9 items-center gap-1.5 text-sunrise-ink"
                   >
                     <MapPin aria-hidden size={16} /> {l.venue}

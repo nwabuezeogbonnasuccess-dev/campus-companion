@@ -17,6 +17,10 @@
   --sunrise-ink: #f5a04f;
   --on-sunrise: #101b33;
   --sky: #8fb8de;
+  /* From the campus itself: the red laterite earth, and the hazy harmattan sky of the videos.
+     Laterite is for marks and dividers only, never for text. */
+  --laterite: #b4602f;
+  --haze: #cfd6da;
 }
 
 :root[data-theme="light"] {
@@ -31,6 +35,8 @@
   --sunrise-ink: #a8540c;
   --on-sunrise: #14213d;
   --sky: #3f7fbf;
+  --laterite: #b4602f;
+  --haze: #cfd6da;
 }
 
 @theme inline {
@@ -44,6 +50,8 @@
   --color-sunrise-ink: var(--sunrise-ink);
   --color-on-sunrise: var(--on-sunrise);
   --color-sky: var(--sky);
+  --color-laterite: var(--laterite);
+  --color-haze: var(--haze);
   --font-display: var(--font-bricolage);
   --font-sans: var(--font-atkinson);
 }
@@ -58,6 +66,32 @@ body {
   outline: 3px solid var(--sunrise);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* The home screen's one moment of motion: the campus settles into place and the question
+   rises over it, once, when the app opens. */
+@keyframes home-campus {
+  from {
+    transform: scale(1.08);
+  }
+}
+@keyframes home-title {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+.home-campus {
+  animation: home-campus 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.home-title {
+  animation: home-title 0.7s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-campus,
+  .home-title {
+    animation: none;
+  }
 }
 
 /* Sheets slide up from the bottom of the map. No fade: on a busy phone a fade

@@ -11,7 +11,7 @@ export const answers: Answer[] = [
     question: "How do I get directions?",
     answer:
       "On the Map tab, search for a place or tap a building, then choose Directions. If you're on campus the walk starts from where you are. If you're not, choose a starting point. Preview walk shows you the way before you go.",
-    link: { href: "/", label: "Open the map" },
+    link: { href: "/map", label: "Open the map" },
   },
   {
     topic: "Using the app",
@@ -37,7 +37,7 @@ export const answers: Answer[] = [
     question: "Why do so many buildings have no name?",
     answer:
       "The shapes were found from satellite photos, and names have to be confirmed on foot. If you know a building, tap it and choose Name this building. It's saved on your phone.",
-    link: { href: "/", label: "Open the map" },
+    link: { href: "/map", label: "Open the map" },
   },
   {
     topic: "Using the app",

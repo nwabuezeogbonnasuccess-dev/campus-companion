@@ -4,20 +4,20 @@
 export type Tab = {
   href: string;
   label: string;
-  icon: "map" | "freshers" | "services" | "help" | "more";
+  icon: "home" | "map" | "freshers" | "services" | "more";
   match: string[];
 };
 
 export const tabs: Tab[] = [
-  { href: "/", label: "Map", icon: "map", match: ["/"] },
+  { href: "/", label: "Home", icon: "home", match: ["/"] },
+  { href: "/map", label: "Map", icon: "map", match: ["/map"] },
   { href: "/freshers", label: "Freshers", icon: "freshers", match: ["/freshers"] },
   { href: "/services", label: "Services", icon: "services", match: ["/services"] },
-  { href: "/help", label: "Help", icon: "help", match: ["/help"] },
   {
     href: "/more",
     label: "More",
     icon: "more",
-    match: ["/more", "/my-places", "/starter-pack", "/updates", "/settings", "/about"],
+    match: ["/more", "/help", "/my-places", "/starter-pack", "/updates", "/settings", "/about"],
   },
 ];
 

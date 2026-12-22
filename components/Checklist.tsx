@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { Button, fieldClass } from "@/components/map/bits";
 import { doneTasks, ownTasks, type Task } from "@/lib/student";
 
-const groups: { title: string; tasks: Task[] }[] = [
+export const checklistGroups: { title: string; tasks: Task[] }[] = [
   {
     title: "Before you travel",
     tasks: [
@@ -41,7 +41,7 @@ const groups: { title: string; tasks: Task[] }[] = [
 export function Checklist() {
   const done = doneTasks.use();
   const own = ownTasks.use();
-  const all = [...groups.flatMap((g) => g.tasks), ...own];
+  const all = [...checklistGroups.flatMap((g) => g.tasks), ...own];
   const count = all.filter((t) => done.includes(t.id)).length;
 
   const toggle = (id: string) => doneTasks.set((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
@@ -83,7 +83,7 @@ export function Checklist() {
           className="mt-2 h-2.5 w-full overflow-hidden rounded-full [&::-moz-progress-bar]:bg-sunrise [&::-webkit-progress-bar]:bg-surface [&::-webkit-progress-value]:bg-sunrise"
         />
       </div>
-      {groups.map((g) => (
+      {checklistGroups.map((g) => (
         <section key={g.title} className="mb-8">
           <h2 className="font-display text-xl font-bold">{g.title}</h2>
           <ul className="mt-2 divide-y divide-line border-y border-line">{g.tasks.map((t) => item(t))}</ul>

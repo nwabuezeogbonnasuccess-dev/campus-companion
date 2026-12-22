@@ -30,7 +30,7 @@ export function MyPlaces() {
       <>
         <p className="text-lg">You haven&apos;t added any places yet. Tap a building on the map and name it.</p>
         <Link
-          href="/"
+          href="/map"
           className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise"
         >
           <MapPinPlus aria-hidden size={18} /> Open the map

@@ -4,6 +4,7 @@ import { fresherGuides, starterGuides } from "@/content/guides";
 
 export const offlinePages = [
   "/",
+  "/map",
   "/freshers",
   "/services",
   "/help",

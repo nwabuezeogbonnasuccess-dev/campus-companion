@@ -114,11 +114,11 @@ export const outlines = (p: Place): string[] => [...(p.buildingId ? [p.buildingI
 export const placePoint = (p: Place): LngLat => p.entrance ?? [p.lng, p.lat];
 
 // The address that opens the map on a place. Uses # so it also works with no internet.
-export const placeLink = (p: Place) => `/#place=${encodeURIComponent(p.id)}`;
+export const placeLink = (p: Place) => `/map#place=${encodeURIComponent(p.id)}`;
 
 // The same, for sending to someone else. Their phone doesn't have your own places,
 // so those links carry the spot and its name.
 export const shareLink = (p: Place) =>
   p.source === "team" || p.source === "osm"
     ? placeLink(p)
-    : `/#at=${p.lng.toFixed(6)},${p.lat.toFixed(6)},${encodeURIComponent(p.name)}`;
+    : `/map#at=${p.lng.toFixed(6)},${p.lat.toFixed(6)},${encodeURIComponent(p.name)}`;

@@ -430,6 +430,10 @@ export function CampusMap() {
     setWalking({ at: [lng, lat], facing: (map.getBearing() + 360) % 360 });
   }
 
+  // "Walk around campus" on the home screen links here as /map#walk: start in the middle of
+  // campus, facing Hall B and Management Sciences.
+  const walk = walking ?? (map && hash === "#walk" ? { at: ESUT_CENTER, facing: 125 } : null);
+
   function resetView() {
     map?.easeTo({ ...(tilted ? TILTED : FLAT), center: ESUT_CENTER, duration: 900 });
   }
@@ -516,6 +520,25 @@ export function CampusMap() {
       finish({ problem: "The walking paths couldn't load. Check your internet and try again." });
     }
   }
+
+  // "Got a class?" on the home screen links here as /map#to=<place id>: start the way there
+  // from where the student stands, as if they had pressed Directions.
+  const directionsFromLink = useEffectEvent((id: string) => {
+    const place = places.find((p) => p.id === id);
+    if (place) void plan(place, "me");
+  });
+  const linkTo = map && hash.startsWith("#to=") ? hash.slice(4) : null;
+  useEffect(() => {
+    if (!linkTo) return;
+    let id = linkTo;
+    try {
+      id = decodeURIComponent(linkTo);
+    } catch {
+      return; // a broken link
+    }
+    const soon = window.setTimeout(() => directionsFromLink(id), 0); // after the map has drawn
+    return () => window.clearTimeout(soon);
+  }, [linkTo, places.length]);
 
   function showWhole(r: Route) {
     if (!map) return;
@@ -712,9 +735,9 @@ export function CampusMap() {
           </p>
         </div>
       ) : null}
-      {walking ? (
+      {walk ? (
         <WalkView
-          start={walking}
+          start={walk}
           models={buildingModels}
           hidden={[
             ...places.filter((p) => buildingModels.some((m) => m.placeId === p.id)).flatMap(outlines),
@@ -726,7 +749,10 @@ export function CampusMap() {
             return place && first ? [{ name: place.name, at: m.at }] : [];
           })}
           campusCentre={ESUT_CENTER}
-          onClose={() => setWalking(null)}
+          onClose={() => {
+            clearHash();
+            setWalking(null);
+          }}
         />
       ) : null}
     </div>

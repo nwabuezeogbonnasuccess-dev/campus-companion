@@ -53,7 +53,7 @@ export function GuidePage({ guide, back }: { guide: Guide; back: { href: string;
 
       {guide.mapSearch ? (
         <Link
-          href={`/#find=${encodeURIComponent(guide.mapSearch)}`}
+          href={`/map#find=${encodeURIComponent(guide.mapSearch)}`}
           className="mt-8 inline-flex min-h-12 items-center gap-2 rounded-full bg-surface px-5 font-semibold ring-1 ring-line"
         >
           <MapPin aria-hidden size={18} /> Search the map
