@@ -3,7 +3,7 @@
 import { defaultCache } from "@serwist/turbopack/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { CacheFirst, NetworkOnly, Serwist } from "serwist";
-import { MAP_CACHE, MAP_HOST } from "@/lib/offline-map";
+import { MAP_CACHE, MAP_PATH } from "@/lib/offline-map";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -22,11 +22,11 @@ const serwist = new Serwist({
     // Map pieces: use the copy saved by lib/offline-map.ts first, the internet second.
     // A "?fresh" request is that saver asking for the newest index, so it skips the copy.
     {
-      matcher: ({ url }) => url.origin === MAP_HOST && url.searchParams.has("fresh"),
+      matcher: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith(MAP_PATH) && url.searchParams.has("fresh"),
       handler: new NetworkOnly(),
     },
     {
-      matcher: ({ url }) => url.origin === MAP_HOST,
+      matcher: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith(MAP_PATH),
       handler: new CacheFirst({ cacheName: MAP_CACHE, matchOptions: { ignoreVary: true } }),
     },
     // Ground pictures: saved the first time they are seen, then shown from the phone.

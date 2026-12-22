@@ -4,10 +4,11 @@
 import { ESUT_BOUNDS } from "@/lib/map-style";
 
 export const MAP_CACHE = "campus-map";
-export const MAP_HOST = "https://tiles.openfreemap.org";
-const INDEX = `${MAP_HOST}/planet`; // the file that says where the current tiles are
-const LETTERS = ["Noto Sans Regular", "Noto Sans Bold"].map(
-  (font) => `${MAP_HOST}/fonts/${encodeURIComponent(font)}/0-255.pbf`,
+// Our own copy of the campus base map (scripts/pull-basemap.py), served with the app.
+export const MAP_PATH = "/basemap/";
+const INDEX = `${MAP_PATH}source.json`; // says which version of the base map is on the server
+const LETTERS = ["Noto Sans Regular", "Noto Sans Bold"].flatMap((font) =>
+  ["0-255", "256-511", "8192-8447"].map((range) => `${MAP_PATH}fonts/${encodeURIComponent(font)}/${range}.pbf`),
 );
 
 // Which tiles cover campus at one zoom level (the standard web-map grid).
@@ -52,13 +53,8 @@ async function save(asked: boolean) {
   const answer = await fetch(`${INDEX}?fresh`, { cache: "no-store" });
   if (!answer.ok) throw new Error("map server");
   const text = await answer.text();
-  const pattern: string = JSON.parse(text).tiles[0];
 
-  const tiles = [12, 13, 14].flatMap((z) =>
-    tilesAt(z).map(([x, y]) =>
-      pattern.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)),
-    ),
-  );
+  const tiles = [10, 11, 12, 13, 14].flatMap((z) => tilesAt(z).map(([x, y]) => `${MAP_PATH}${z}/${x}/${y}.pbf`));
   const wanted = [...LETTERS, ...tiles];
   const cache = await caches.open(MAP_CACHE);
   const missing: string[] = [];
@@ -77,8 +73,9 @@ async function save(asked: boolean) {
 
   // Switch to the new index only once every tile it points to is safely here, then tidy up.
   await cache.put(INDEX, new Response(text, { headers: { "content-type": "application/json" } }));
-  const keep = new Set([INDEX, ...wanted.map((url) => new URL(url).href)]);
+  // Drop anything else, including pieces saved from OpenFreeMap before the app had its own copy.
+  const keep = new Set([INDEX, ...wanted].map((url) => new URL(url, location.href).href));
   for (const request of await cache.keys()) {
-    if (request.url.includes("/planet/") && !keep.has(request.url)) await cache.delete(request);
+    if (!keep.has(request.url)) await cache.delete(request);
   }
 }

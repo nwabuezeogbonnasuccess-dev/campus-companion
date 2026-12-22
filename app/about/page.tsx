@@ -47,7 +47,7 @@ export default function About() {
       <h2 className="mt-12 font-display text-2xl font-bold">Where the map comes from</h2>
       <p className="mt-3 max-w-[60ch] text-muted">
         Roads, paths and places are from <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a>{" "}
-        contributors, served by <a href="https://openfreemap.org" className="underline">OpenFreeMap</a>. Many building
+        contributors, in a base map from <a href="https://openfreemap.org" className="underline">OpenFreeMap</a> that we keep on our own server. Many building
         outlines were found in satellite photos by{" "}
         <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" className="underline">Microsoft</a>. Both are
         shared under the Open Database Licence. The 3D buildings, trees and grass come from our own videos of the

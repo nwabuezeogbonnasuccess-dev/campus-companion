@@ -109,15 +109,20 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
   const c = lightTheme ? light : dark;
   return {
   version: 8,
-  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  // The letters for labels, and the roads and land below, are our own copy of the campus part of
+  // the OpenFreeMap base map (scripts/pull-basemap.py), so the map never waits on another server.
+  glyphs: "/basemap/fonts/{fontstack}/{range}.pbf",
   // Warm light from the side, so building walls fall into shade and the blocks read as 3D.
   light: { anchor: "map", position: [1.4, 225, 40], color: c.sun, intensity: c.sunPower },
   sources: {
     osm: {
       type: "vector",
-      url: "https://tiles.openfreemap.org/planet",
+      tiles: ["/basemap/{z}/{x}/{y}.pbf"],
+      minzoom: 10,
+      maxzoom: 14, // closer than this, the map enlarges level 14, as OpenFreeMap itself does
+      bounds: [7.505, 6.285, 7.57, 6.325], // only campus was copied: nothing is asked for outside it
       attribution:
-        '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+        'Base map from <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
     },
     places: empty,
     route: empty,
