@@ -26,9 +26,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Open to everyone: the unlock page and its form, the app's own scripts and styles, and the icons,
+  // Open to everyone: the unlock page and its form, the update number (api/version), the app's own scripts and styles, and the icons,
   // so link previews and the home-screen icon still look right.
   matcher: [
-    "/((?!unlock|api/unlock|_next/static|_next/image|icons/|icon.svg|apple-icon.png|manifest.webmanifest|favicon.ico).*)",
+    "/((?!unlock|api/unlock|api/version|_next/static|_next/image|icons/|icon.svg|apple-icon.png|manifest.webmanifest|favicon.ico).*)",
   ],
 };
