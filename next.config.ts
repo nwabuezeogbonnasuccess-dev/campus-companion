@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Asks Chrome-type browsers to say the phone model, so the founder's access log can tell
+          // two phones apart (lib/lock.ts). iPhones never say it.
+          { key: "Accept-CH", value: "Sec-CH-UA-Model" },
         ],
       },
       {

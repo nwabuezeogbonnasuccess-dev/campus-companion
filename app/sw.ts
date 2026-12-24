@@ -50,3 +50,22 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// The founder's access alerts (lib/notify.ts): show the notification, and open /admin when tapped.
+self.addEventListener("push", (event) => {
+  const data = (event.data?.json() ?? {}) as { title?: string; body?: string; url?: string };
+  event.waitUntil(
+    self.registration.showNotification(data.title ?? "Access alert", {
+      body: data.body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url: data.url ?? "/admin" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data as { url?: string } | undefined)?.url ?? "/admin";
+  event.waitUntil(self.clients.openWindow(url));
+});

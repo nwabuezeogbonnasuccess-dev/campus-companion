@@ -1,14 +1,26 @@
-// While the app is private, every page and file needs an access code (see lib/access.ts).
-// Someone without one is sent to /unlock. Once they type their code, this phone remembers it for a year.
+// While the app is private, every page and file needs a pass from a right access code (lib/pass.ts),
+// on the person's one phone (lib/lock.ts). Anyone else is sent to /unlock.
 import { NextResponse, type NextRequest } from "next/server";
-import { ACCESS_COOKIE, allowed } from "@/lib/access";
+import { ADMIN, stillListed } from "@/lib/access";
+import { mayContinue } from "@/lib/lock";
+import { PASS_COOKIE, readPass } from "@/lib/pass";
 
-export function proxy(request: NextRequest) {
-  if (allowed(request.cookies.get(ACCESS_COOKIE)?.value)) return NextResponse.next();
+export async function proxy(request: NextRequest) {
+  const pass = await readPass(request.cookies.get(PASS_COOKIE)?.value);
+  const path = request.nextUrl.pathname;
+  let ok = !!pass && stillListed(pass.who);
+
+  // Files (map tiles, models, images) only need a valid pass. Pages also check the one-phone rule,
+  // so a paused person is stopped at their next page.
+  const isFile = /\.[a-z0-9]+$/i.test(path);
+  if (ok && pass && !isFile) ok = await mayContinue(pass.who, pass.phone).catch(() => false);
+  if (ok && path.startsWith("/admin") && pass?.who !== ADMIN) ok = false;
+  if (ok) return NextResponse.next();
+
   const wantsPage = request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html");
   if (!wantsPage) return new NextResponse("Private", { status: 401 });
   const unlock = new URL("/unlock", request.url);
-  const back = request.nextUrl.pathname + request.nextUrl.search;
+  const back = path + request.nextUrl.search;
   if (back !== "/") unlock.searchParams.set("next", back);
   return NextResponse.redirect(unlock);
 }

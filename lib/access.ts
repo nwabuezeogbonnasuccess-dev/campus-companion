@@ -9,7 +9,8 @@ const ACCESS = (process.env.ACCESS_HASHES ?? "")
   .filter(([who, hash]) => who && hash?.length === 64)
   .map(([who, hash]) => ({ who, hash }));
 
-export const ACCESS_COOKIE = "cc_access";
+// The founder's own name in that list. Their code works on any number of devices and opens /admin.
+export const ADMIN = process.env.ACCESS_ADMIN ?? "founder";
 
 // Turns a typed code into its fingerprint. Spaces, dashes and small letters don't matter.
 export async function fingerprint(code: string): Promise<string> {
@@ -18,4 +19,6 @@ export async function fingerprint(code: string): Promise<string> {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export const allowed = (hash: string | undefined) => !!hash && ACCESS.some((person) => person.hash === hash);
+export const whoFor = (hash: string) => ACCESS.find((person) => person.hash === hash)?.who;
+export const stillListed = (who: string) => ACCESS.some((person) => person.who === who);
+export const everyone = () => ACCESS.map((person) => person.who);

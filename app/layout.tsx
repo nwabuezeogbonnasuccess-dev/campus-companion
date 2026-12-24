@@ -3,6 +3,7 @@ import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque } from "next/font/googl
 import { SerwistProvider } from "@serwist/turbopack/react";
 import { AppNav } from "@/components/AppNav";
 import { AppUpdates } from "@/components/AppUpdates";
+import { VisitLog } from "@/components/VisitLog";
 import { brand } from "@/lib/brand";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           cacheOnNavigation
         >
           <AppUpdates />
+          <VisitLog />
           <AppNav />
           <main className="flex flex-1 flex-col">{children}</main>
         </SerwistProvider>
