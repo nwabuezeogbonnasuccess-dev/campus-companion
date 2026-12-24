@@ -16,3 +16,9 @@ export async function POST(request: NextRequest) {
   else return NextResponse.json({ ok: false }, { status: 400 });
   return NextResponse.json({ ok: true });
 }
+
+// Lets the Settings page ask "is this the founder?", so it can show the Admin link to them alone.
+export async function GET(request: NextRequest) {
+  const pass = await readPass(request.cookies.get(PASS_COOKIE)?.value);
+  return NextResponse.json({ admin: pass?.who === ADMIN }, { headers: { "Cache-Control": "private, no-store" } });
+}
