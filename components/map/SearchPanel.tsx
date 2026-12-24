@@ -158,7 +158,7 @@ export function SearchPanel({
 
         {!choosingStart ? (
           <ul className="mt-4 border-t border-line">
-            <Row icon={MapPinPlus} title="Add a place" detail="Point to it on the map" onClick={onMap} />
+            <Row icon={MapPinPlus} title="Point to a spot on the map" detail="Add a place there, or report a mistake" onClick={onMap} />
           </ul>
         ) : null}
       </div>

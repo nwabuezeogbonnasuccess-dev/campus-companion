@@ -49,6 +49,7 @@ This Next.js version is newer than most training data: read `node_modules/next/d
 - `lib/routing.ts` offline walking directions (Dijkstra over `public/data/campus-paths.json`), turn steps, progress along a route. `lib/location.ts` one shared GPS watcher. `components/map/Walk.tsx` live guidance: voice, rerouting after three fixes off the line, screen wake lock, preview walk
 - `lib/steady.ts` steadies the GPS dot and locks it while standing still; `lib/motion.ts` reads the movement sensor to tell standing from walking. Never show raw GPS readings.
 - `components/map/` the map's panels; `components/CampusMap.tsx` owns the map and which panel is open. Other pages open the map with `/#place=id`, `/#find=words` or `/#at=lng,lat,name`
+- Report a mistake (24 Dec 2026): `components/map/ReportForm.tsx` (from a place's panel, or "Report a mistake here" on the crosshair), sent to `app/api/report/route.ts`, kept by `lib/reports.ts` in the Upstash store (last 500; photos shrunk on the phone to a small JPEG, which also drops the photo's hidden location). The founder sees them at the top of `/admin` and gets a phone alert for each
 - `lib/store.ts` everything remembered on the phone (`createStore`), never sent anywhere
 - `lib/offline-map.ts` saves campus tiles (about 540 KB) to the `campus-map` cache; `app/sw.ts` serves map requests from it first
 - `components/AppUpdates.tsx` checks for a new version when the student returns; reloads by itself only at the start of a visit, otherwise shows a button

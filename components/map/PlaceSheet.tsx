@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bookmark, Navigation, Pencil, Rotate3d, Share2 } from "lucide-react";
+import { Bookmark, Flag, Navigation, Pencil, Rotate3d, Share2 } from "lucide-react";
 import { Button, categoryIcons, Sheet } from "@/components/map/bits";
 import { formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { categories, shareLink, placePoint, savedIds, toggleSaved, type Place } from "@/lib/places";
@@ -24,6 +24,7 @@ export function PlaceSheet({
   onDirections,
   onLookAround,
   onEdit,
+  onReport,
   onClose,
 }: {
   place: Place;
@@ -31,6 +32,7 @@ export function PlaceSheet({
   onDirections: () => void;
   onLookAround?: () => void; // only for buildings we have built in 3D
   onEdit: () => void;
+  onReport: () => void;
   onClose: () => void;
 }) {
   const saved = savedIds.use().includes(place.id);
@@ -133,6 +135,11 @@ export function PlaceSheet({
         </dl>
       ) : null}
       <p className="mt-5 text-sm text-muted">{trust(place)}</p>
+      {place.source !== "mine" ? (
+        <Button className="mt-4 px-4" onClick={onReport}>
+          <Flag aria-hidden size={18} /> Report a mistake
+        </Button>
+      ) : null}
     </Sheet>
   );
 }

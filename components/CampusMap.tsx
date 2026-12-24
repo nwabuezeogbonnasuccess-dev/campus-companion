@@ -3,10 +3,11 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, Marker } from "maplibre-gl";
-import { Box, Footprints, LocateFixed, School, Search, Square } from "lucide-react";
+import { Box, Flag, Footprints, LocateFixed, School, Search, Square } from "lucide-react";
 import { Button } from "@/components/map/bits";
 import { PlaceForm } from "@/components/map/PlaceForm";
 import { PlaceSheet } from "@/components/map/PlaceSheet";
+import { ReportForm } from "@/components/map/ReportForm";
 import { RoutePanel } from "@/components/map/RoutePanel";
 import { SearchPanel } from "@/components/map/SearchPanel";
 import { Walk } from "@/components/map/Walk";
@@ -34,6 +35,7 @@ type Panel =
   | { kind: "pick"; choosingStart: boolean } // pointing at a spot with the crosshair
   | { kind: "place"; place: Place }
   | { kind: "edit"; place: Place }
+  | { kind: "report"; at: LngLat; placeId?: string; placeName?: string }
   | { kind: "route" }
   | { kind: "walk"; preview: boolean };
 
@@ -677,6 +679,17 @@ export function CampusMap() {
               </Button>
               <Button onClick={() => open(panel.choosingStart ? { kind: "route" } : NONE)}>Cancel</Button>
             </div>
+            {!panel.choosingStart ? (
+              <Button
+                className="mt-2 w-full"
+                onClick={() => {
+                  const c = map?.getCenter();
+                  if (c) open({ kind: "report", at: [c.lng, c.lat] });
+                }}
+              >
+                <Flag aria-hidden size={18} /> Report a mistake here
+              </Button>
+            ) : null}
           </div>
         </>
       ) : null}
@@ -689,8 +702,20 @@ export function CampusMap() {
           onDirections={() => void plan(panel.place, "me")}
           onLookAround={buildingModels.some((m) => m.placeId === panel.place.id) ? () => setOrbit(panel.place.id) : undefined}
           onEdit={() => open({ kind: "edit", place: panel.place })}
+          onReport={() =>
+            open({
+              kind: "report",
+              at: placePoint(panel.place),
+              placeId: panel.place.source === "unknown" ? undefined : panel.place.id,
+              placeName: panel.place.source === "unknown" ? undefined : panel.place.name,
+            })
+          }
           onClose={() => open(NONE)}
         />
+      ) : null}
+
+      {panel.kind === "report" ? (
+        <ReportForm at={panel.at} placeId={panel.placeId} placeName={panel.placeName} onClose={() => open(NONE)} />
       ) : null}
 
       {panel.kind === "edit" ? (

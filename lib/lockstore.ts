@@ -27,7 +27,7 @@ export async function run(commands: Arg[][]): Promise<unknown[]> {
   });
 }
 
-// A tiny stand-in for the few Redis commands the lock uses, for testing on this computer.
+// A tiny stand-in for the few Redis commands the lock and the map reports use, for testing on this computer.
 const mem = ((globalThis as { __ccStore?: Map<string, unknown> }).__ccStore ??= new Map());
 
 function memory([command, key, ...rest]: Arg[]): unknown {
@@ -42,6 +42,10 @@ function memory([command, key, ...rest]: Arg[]): unknown {
       for (let i = 0; i < rest.length; i += 2) h[String(rest[i])] = String(rest[i + 1]);
       mem.set(k, h);
       return rest.length / 2;
+    }
+    case "HGET": {
+      const h = (mem.get(k) as Record<string, string>) ?? {};
+      return h[String(rest[0])] ?? null;
     }
     case "HDEL": {
       const h = (mem.get(k) as Record<string, string>) ?? {};
