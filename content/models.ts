@@ -56,6 +56,14 @@ export const buildingModels: BuildingModel[] = [
   // one plain white goal by the road on the west side, the other at the far east side. No nets.
   { placeId: "fans-field", file: "/models/goal.glb", at: [7.538575, 6.309523], turn: 90 },
   { placeId: "fans-field", file: "/models/goal.glb", at: [7.539416, 6.30946], turn: 90 },
+  // 24 Dec 2026: buildings filmed on 21 Dec, built from the videos on the rough building outlines. Fronts face the
+  // road each was filmed from. Sides that were not filmed are kept plain. Middle Gate is being built, so it is shown half done.
+  { placeId: "fidelity-bank", file: "/models/fidelity.glb", at: [7.536777, 6.304356], turn: -135 },
+  { placeId: "access-bank", file: "/models/access.glb", at: [7.536247, 6.304797], turn: 135 },
+  { placeId: "upmfb", file: "/models/upmfb.glb", at: [7.537061, 6.305085], turn: -45 },
+  { placeId: "alumni-centre", file: "/models/alumni.glb", at: [7.53581, 6.305067], turn: 101 },
+  { placeId: "entrepreneurship", file: "/models/entrepreneurship.glb", at: [7.537368, 6.309999], turn: -130 },
+  { placeId: "middle-gate", file: "/models/middle-gate.glb", at: [7.535917, 6.312049], turn: 50 },
   {
     placeId: "management-sciences-b", file: FACULTY, at: [7.538467, 6.305555], turn: 180.8,
     coat: { wall: "#dd9384", entrance: "#dd9384", band: "#e9dfc9", roof: "#e2dfd3", hexRoof: "#e2dfd3", sign: { lines: ["FACULTY OF MANAGEMENT", "SCIENCES BLOCK B"], board: "#dd9384", ink: "#2b2422" } },

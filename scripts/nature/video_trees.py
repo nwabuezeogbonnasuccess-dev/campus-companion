@@ -35,6 +35,11 @@ TREES = [
     (-32, 434, "umbrella", 8, 5, "124831 0:02-0:10 spreading tree on the field edge, cars parked by it"),
     (-8, 435, "umbrella", 7, 4.5, "124831 0:12-0:16 second spreading tree along the roadside"),
     (18, 434, "feathery", 7, 3.5, "124831 0:20 slimmer tree further along the field edge"),
+    # VID_20261221_121824: the grass field between the Alumni Centre and Access Bank (24 Dec)
+    (-318, -25, "feathery", 5, 2, "121824 0:12-0:16 young slender tree on the field, beside a pole"),
+    (-324, -46, "broad", 7, 4.5, "121824 0:28-0:32 spreading tree beside the black tank on its steel tower"),
+    # VID_20261221_115156: GST forecourt (24 Dec)
+    (-168, -40, "feathery", 6, 2.5, "115156 0:18-0:24 thin tree in the octagonal planter on the paved forecourt"),
 ]
 
 # Stretches of footpath lined with tall dry grass in the videos: (west, south, east, north) boxes.

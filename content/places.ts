@@ -198,7 +198,6 @@ export const teamPlaces: Place[] = [
     lng: 7.537377, lat: 6.309988,
     source: "team",
     buildingId: "ai/7.53739,6.30995",
-    buildingParts: ["ai/7.53753,6.31010"],
     searchWords: ["Entrepreneurship Center"],
     otherNames: ["Entrepreneurship Development Centre"],
   },
@@ -382,8 +381,7 @@ export const teamPlaces: Place[] = [
     category: "money",
     lng: 7.536197, lat: 6.304773,
     source: "team",
-    buildingId: "ai/7.53608,6.30473",
-    buildingParts: ["ai/7.53625,6.30480"],
+    buildingId: "ai/7.53625,6.30480",
     searchWords: ["ATM", "Bank"],
     about: "Has an ATM service centre.",
   },
@@ -499,8 +497,19 @@ export const teamPlaces: Place[] = [
     searchWords: ["Entrance"],
   },
   {
+    // Middle Gate (video 125011, 2:44-2:50; the founder, 24 Dec): being built across the main road just
+    // before the roundabout, which is why one side of that road is shut. Spot judged from the video.
+    id: "middle-gate",
+    name: "ESUT Middle Gate",
+    category: "gate",
+    lng: 7.535917, lat: 6.312049,
+    source: "team",
+    searchWords: ["Entrance", "Gate"],
+    about: "Being built now, so one side of the main road here is closed.",
+  },
+  {
     id: "city-pavilion",
-    name: "ESUT City Pavilion",
+    name: "ESUT Pavilion",
     category: "other",
     lng: 7.537351, lat: 6.311534,
     source: "team",
