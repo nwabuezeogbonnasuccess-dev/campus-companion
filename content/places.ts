@@ -30,8 +30,13 @@
 //     hours: "Mon to Fri, 8 am to 4 pm",
 //     price: "₦100 a page",
 //     entrance: [7.5371, 6.3051],        //   directions end at the door
+//     tips: ["Use the side door after 4 pm."], // shown as "Good to know"
 //     checked: "2027-01-15",
 //   },
+//
+// Tips: one short sentence each, something a fresher would be glad to know.
+// Only what someone on the team has confirmed. Say where it came from in a comment above the entry.
+// Never put a shortcut or a direction in a tip: those go through the route check first.
 import type { Place } from "@/lib/places";
 
 export const teamPlaces: Place[] = [
@@ -102,6 +107,7 @@ export const teamPlaces: Place[] = [
     about: "The long building across the road from the main faculty.",
   },
   {
+    // Tips: Founder's photo, 22 Dec 2026; statue placed from video 121400.
     id: "law",
     name: "Faculty of Law",
     category: "faculty",
@@ -111,6 +117,7 @@ export const teamPlaces: Place[] = [
     buildingParts: ["ai/7.53623,6.30697", "ai/7.53635,6.30683", "ai/7.53646,6.30717", "ai/7.53647,6.30691", "ai/7.53664,6.30706"],
     about: "The moot court is right beside it.",
     departments: ["International Law and Jurisprudence", "Business Law", "Private and Property Law", "Public Law"],
+    tips: ["Look for the Lady Justice statue in the drive in front."],
   },
   {
     id: "moot-court",
@@ -160,6 +167,7 @@ export const teamPlaces: Place[] = [
     departments: ["English and Literary Studies", "Sociology and Anthropology", "Psychology", "Political Science", "Economics"],
   },
   {
+    // Tips: Founder, 22 Dec 2026: Pharmacy is inside this building, despite the signboard by the PG School (video 125011, 3:17).
     id: "allied-health",
     name: "Faculty of Allied Health Sciences",
     category: "faculty",
@@ -170,6 +178,7 @@ export const teamPlaces: Place[] = [
     searchWords: ["Health Sciences", "Faculty of Health Sciences", "Allied Medical Sciences", "Faculty of Pharmaceutical Sciences", "Pharmacy", "Pharmaceutical Sciences"],
     departments: ["Nursing Sciences", "Medical Laboratory Science", "Public Health", "Radiography and Radiological Sciences", "Human Nutrition and Dietetics", "Pharmacology", "Clinical Pharmacy and Pharmacy Management", "Pharmaceutical Microbiology and Biotechnology", "Pharmacognosy and Environmental Medicine", "Pharmaceutical and Medicinal Chemistry", "Pharmacology and Toxicology", "Pharmaceutics and Pharmaceutical Technology"],
     about: "The biggest faculty building at ESUT. Every health course except Medicine and Anatomy is taught here, including Pharmacy (the Faculty of Pharmaceutical Sciences).",
+    tips: ["Seen a Pharmacy signboard near the PG School? Pharmacy is still taught here, in this building."],
   },
   {
     id: "mass-communication",
@@ -258,6 +267,7 @@ export const teamPlaces: Place[] = [
     about: "Near the Admin Block.",
   },
   {
+    // Tips: Founder, 22 Dec 2026.
     id: "peter-mbah",
     name: "Peter Mbah Auditorium",
     category: "lecture",
@@ -265,6 +275,7 @@ export const teamPlaces: Place[] = [
     source: "team",
     buildingId: "ai/7.53944,6.30362",
     searchWords: ["Peter Ndubuisi Mbah Multipurpose Auditorium"],
+    tips: ["The Methodist Church is right beside it."],
   },
   {
     id: "library",
@@ -323,6 +334,7 @@ export const teamPlaces: Place[] = [
     buildingParts: ["ai/7.53560,6.30812"],
   },
   {
+    // Tips: Founder, 21 Dec 2026.
     id: "noka-hostel",
     name: "Noka Hostel",
     category: "hostel",
@@ -332,6 +344,7 @@ export const teamPlaces: Place[] = [
     buildingParts: ["ai/7.53278,6.30534", "ai/7.53297,6.30585", "ai/7.53304,6.30524", "ai/7.53320,6.30524", "ai/7.53306,6.30563", "ai/7.53346,6.30551", "ai/7.53333,6.30538", "ai/7.53346,6.30568"],
     searchWords: ["Boys hostel", "Male hostel"],
     about: "Boys' hostel.",
+    tips: ["Noka is the only boys' hostel."],
   },
   {
     id: "nomeks-hostel",
@@ -429,6 +442,7 @@ export const teamPlaces: Place[] = [
     about: "The school market. Many shops here help students pay school fees and use the portal. Buses load in the open space past the shops, and the road leads on to Front Gate.",
   },
   {
+    // Tips: Founder, 21 Dec 2026, and the Airtel booth video 180702. "Minibus junction" is the founder's own name for it.
     id: "network-stands",
     name: "MTN Stand",
     category: "shopping",
@@ -436,6 +450,7 @@ export const teamPlaces: Place[] = [
     source: "team",
     searchWords: ["MTN", "Airtel", "SIM card", "Data", "Recharge", "Airtime"],
     about: "The junction everyone calls MTN Stand, by the Faculty of Law: network stands for SIM cards, data and airtime.",
+    tips: ["It's called MTN Stand, but Airtel and other networks have stands here too.", "Minibuses stop at this junction."],
   },
   {
     id: "pharmacy-plaza",
@@ -489,12 +504,14 @@ export const teamPlaces: Place[] = [
     about: "Open ground beside Diamond B Hostel where students play football.",
   },
   {
+    // Tips: Founder, 21 Dec 2026: buses load in the open space past ESUT Park, and that road leads to Front Gate.
     id: "front-gate",
     name: "ESUT Front Gate",
     category: "gate",
     lng: 7.525424, lat: 6.310006,
     source: "team",
     searchWords: ["Entrance"],
+    tips: ["The road from ESUT Park leads here. Buses load in the open space past the Park's shops."],
   },
   {
     // Middle Gate (video 125011, 2:44-2:50; the founder, 24 Dec): being built across the main road just

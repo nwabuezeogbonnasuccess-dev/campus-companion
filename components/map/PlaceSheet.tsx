@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bookmark, Flag, Navigation, Pencil, Rotate3d, Share2 } from "lucide-react";
+import { Bookmark, Flag, Lightbulb, Navigation, Pencil, Rotate3d, Share2 } from "lucide-react";
 import { Button, categoryIcons, Sheet } from "@/components/map/bits";
 import { formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { categories, shareLink, placePoint, savedIds, toggleSaved, type Place } from "@/lib/places";
@@ -105,6 +105,21 @@ export function PlaceSheet({
       </div>
 
       {place.about ? <p className="mt-5 whitespace-pre-line">{place.about}</p> : null}
+      {place.tips?.length ? (
+        <section aria-labelledby={`${place.id}-tips`} className="mt-6">
+          <h3 id={`${place.id}-tips`} className="font-display text-lg font-semibold">
+            Good to know
+          </h3>
+          <ul className="mt-3 space-y-2">
+            {place.tips.map((tip) => (
+              <li key={tip} className="flex gap-3 rounded-2xl bg-surface px-4 py-3">
+                <Lightbulb aria-hidden size={18} className="mt-0.5 shrink-0 text-sunrise-ink" />
+                {tip}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {place.departments?.length ? (
         <section aria-labelledby={`${place.id}-departments`} className="mt-6">
           <h3 id={`${place.id}-departments`} className="flex items-baseline gap-2 font-display text-lg font-semibold">

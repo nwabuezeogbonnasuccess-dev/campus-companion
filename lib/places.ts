@@ -51,6 +51,7 @@ export type Place = {
   about?: string;
   partOf?: string; // the bigger group it belongs to, such as "FANS"
   departments?: string[]; // official department names, from esut.edu.ng
+  tips?: string[]; // "Good to know": short, practical, and only what our team has confirmed
   floors?: number;
   hours?: string;
   price?: string;
