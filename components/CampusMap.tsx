@@ -3,8 +3,9 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, Marker } from "maplibre-gl";
-import { Box, Flag, Footprints, LocateFixed, School, Search, Square } from "lucide-react";
+import { Box, CircleHelp, Flag, Footprints, LocateFixed, School, Search, Square } from "lucide-react";
 import { Button } from "@/components/map/bits";
+import { LostPanel } from "@/components/map/LostPanel";
 import { PlaceForm } from "@/components/map/PlaceForm";
 import { PlaceSheet } from "@/components/map/PlaceSheet";
 import { ReportForm } from "@/components/map/ReportForm";
@@ -37,7 +38,8 @@ type Panel =
   | { kind: "edit"; place: Place }
   | { kind: "report"; at: LngLat; placeId?: string; placeName?: string }
   | { kind: "route" }
-  | { kind: "walk"; preview: boolean };
+  | { kind: "walk"; preview: boolean }
+  | { kind: "lost" }; // "I'm lost": where am I, and what's around me
 
 type Start = "me" | { name: string; at: LngLat };
 type Trip = { to: Place; from: Start; route: Route | null; problem: string | null };
@@ -176,7 +178,7 @@ export function CampusMap() {
   // ---- Start the map ----
 
   const tapped = useEffectEvent((event: MapMouseEvent) => {
-    if (panel.kind === "pick" || panel.kind === "walk" || panel.kind === "route" || panel.kind === "edit") return;
+    if (panel.kind === "pick" || panel.kind === "walk" || panel.kind === "route" || panel.kind === "edit" || panel.kind === "lost") return;
     const m = event.target;
     const { x, y } = event.point;
     // Look a little around the finger first: pins are small.
@@ -647,6 +649,30 @@ export function CampusMap() {
             <LocateFixed aria-hidden size={20} className={me ? "text-sunrise-ink" : ""} />
           </MapButton>
         </div>
+      ) : null}
+
+      {/* The big friendly way out for a student who doesn't know where they are.
+          Enyioma's "lost" drawing goes here once the final artwork exists. */}
+      {panel.kind === "none" && map ? (
+        <button
+          type="button"
+          onClick={() => open({ kind: "lost" })}
+          className="press absolute bottom-12 left-3 z-10 flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise shadow-lg lg:left-4"
+        >
+          <CircleHelp aria-hidden size={20} />
+          I&apos;m lost
+        </button>
+      ) : null}
+
+      {panel.kind === "lost" ? (
+        <LostPanel
+          places={places}
+          onArea={onCampus}
+          onFound={(at) => flyTo(at, 18)}
+          onShow={show}
+          onDirections={(place) => void plan(place, "me")}
+          onClose={() => open(NONE)}
+        />
       ) : null}
 
       {panel.kind === "search" ? (
