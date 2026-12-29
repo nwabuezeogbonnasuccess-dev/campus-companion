@@ -11,6 +11,7 @@ import { ChevronRight, Footprints, MapPin, Navigation, Search, Settings } from "
 import { answers } from "@/content/answers";
 import { notices } from "@/content/updates";
 import { brand } from "@/lib/brand";
+import { Welcome } from "@/components/Welcome";
 import { usePlaces, type Place } from "@/lib/places";
 import { searchPlaces } from "@/lib/search";
 import { useBrowserValue } from "@/lib/store";
@@ -51,6 +52,7 @@ export function Home() {
 
   return (
     <div className="pb-32 lg:pb-16">
+      <Welcome />
       {/* The campus, with the question over it */}
       <section className="relative isolate overflow-hidden" aria-labelledby="where-to">
         <div className="home-campus absolute inset-0 -z-10">

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Download, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Play, RefreshCw, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { welcomeSeen } from "@/components/Welcome";
 import { Button } from "@/components/map/bits";
 import { install, useInstall } from "@/lib/install";
 import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
@@ -136,6 +138,23 @@ function OfflineMap() {
   );
 }
 
+// Shows Enyioma's welcome tour again, on the Home screen.
+function WelcomeAgain() {
+  const router = useRouter();
+  return (
+    <Line label="Welcome tour" detail="The five short screens you saw the first time">
+      <Button
+        onClick={() => {
+          welcomeSeen.set(false);
+          router.push("/");
+        }}
+      >
+        <Play aria-hidden size={18} /> Show it again
+      </Button>
+    </Line>
+  );
+}
+
 function Version() {
   const [detail, setDetail] = useState("New versions arrive by themselves");
   async function check() {
@@ -243,6 +262,7 @@ export function SettingsForm() {
       </Section>
       <Section title="App">
         <Install />
+        <WelcomeAgain />
         <Version />
       </Section>
       <Section title="Privacy">
