@@ -3,23 +3,39 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, Marker } from "maplibre-gl";
-import { Box, CircleHelp, Flag, Footprints, LocateFixed, School, Search, Square } from "lucide-react";
+import { CircleHelp, Flag, LocateFixed, Menu, Search } from "lucide-react";
 import { Button } from "@/components/map/bits";
 import { LostPanel } from "@/components/map/LostPanel";
+import { HostBar, InviteSheet, SharingBar, stopSharing, useSharing } from "@/components/map/Meet";
+import { MeetPanel, type Spot } from "@/components/map/MeetPanel";
 import { PlaceForm } from "@/components/map/PlaceForm";
 import { PlaceSheet } from "@/components/map/PlaceSheet";
 import { ReportForm } from "@/components/map/ReportForm";
 import { RoutePanel } from "@/components/map/RoutePanel";
 import { SearchPanel } from "@/components/map/SearchPanel";
+import { SideMenu } from "@/components/map/SideMenu";
 import { Walk } from "@/components/map/Walk";
 import { WalkView } from "@/components/WalkView";
 import { areas, buildingModels, shortcuts } from "@/content/models";
 import { circle, formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { gps, useGps } from "@/lib/location";
-import { blocksExcept, buildingColour, buildingHeight, campusStyle, onlyBuildings, ESUT_BOUNDS, ESUT_CENTER, followSun } from "@/lib/map-style";
+import {
+  blocksExcept,
+  buildingColour,
+  buildingHeight,
+  campusStyle,
+  flatBuildingColour,
+  onlyBuildings,
+  pinFilter,
+  setLook,
+  ESUT_BOUNDS,
+  ESUT_CENTER,
+  followSun,
+} from "@/lib/map-style";
 import type { ModelLayer } from "@/lib/models";
 import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
-import { outlines, placePoint, rememberRecent, usePlaces, type Place } from "@/lib/places";
+import { readInvite, walkingMeet, hostedMeet, type Invite } from "@/lib/meet-client";
+import { groupOf, groups, inGroup, outlines, placePoint, rememberRecent, usePlaces, type Group, type Place } from "@/lib/places";
 import { findRoute, loadNetwork, type PathsFile, type Route } from "@/lib/routing";
 import { settings } from "@/lib/settings";
 
@@ -33,13 +49,15 @@ type Trouble = "offline" | "unsupported" | null;
 type Panel =
   | { kind: "none" }
   | { kind: "search"; query: string; choosingStart: boolean }
-  | { kind: "pick"; choosingStart: boolean } // pointing at a spot with the crosshair
+  | { kind: "pick"; choosingStart: boolean; forMeet?: boolean } // pointing at a spot with the crosshair
   | { kind: "place"; place: Place }
   | { kind: "edit"; place: Place }
   | { kind: "report"; at: LngLat; placeId?: string; placeName?: string }
   | { kind: "route" }
   | { kind: "walk"; preview: boolean }
-  | { kind: "lost" }; // "I'm lost": where am I, and what's around me
+  | { kind: "lost" } // "I'm lost": where am I, and what's around me
+  | { kind: "meet"; spot: Spot | null } // Meet a friend: making the invite
+  | { kind: "invite"; invite: Invite }; // a friend's invite, opened from their link
 
 type Start = "me" | { name: string; at: LngLat };
 type Trip = { to: Place; from: Start; route: Route | null; problem: string | null };
@@ -68,6 +86,10 @@ function panelFromHash(hash: string, places: Place[]): Panel {
     return NONE; // a broken link
   }
   if (key === "find") return { kind: "search", query: value, choosingStart: false };
+  if (key === "meet") {
+    const invite = readInvite(value);
+    return invite && onCampus(invite.at) ? { kind: "invite", invite } : NONE;
+  }
   if (key === "place") {
     const place = places.find((p) => p.id === value);
     return place ? { kind: "place", place } : NONE;
@@ -94,7 +116,7 @@ const points = (list: Place[]) => ({
   type: "FeatureCollection" as const,
   features: list.map((p) => ({
     type: "Feature" as const,
-    properties: { id: p.id, name: p.name, source: p.source },
+    properties: { id: p.id, name: p.name, source: p.source, group: groupOf(p.category) },
     geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
   })),
 });
@@ -149,7 +171,11 @@ export function CampusMap() {
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<Ready | null>(null);
   const [trouble, setTrouble] = useState<Trouble>(null);
-  const [tilt, setTilt] = useState<boolean | null>(null); // null = as chosen in Settings
+  const [flatChoice, setFlat] = useState<boolean | null>(null); // null = as chosen in Settings
+  const [menu, setMenu] = useState(false); // the side menu
+  const [group, setGroup] = useState<Group | null>(null); // the chip that is on (null = all places)
+  const [crowd, setCrowd] = useState<{ named: number; total: number } | null>(null);
+  const [modelsIn, setModelsIn] = useState(false);
   const [orbit, setOrbit] = useState<string | null>(null); // the 3D building being looked around
   const [opened, setOpened] = useState<Panel>(NONE);
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -162,7 +188,9 @@ export function CampusMap() {
   const places = usePlaces();
   const here = useGps();
   const { view } = settings.use();
-  const tilted = tilt ?? view === "3d";
+  const flat = flatChoice ?? view === "2d";
+  const hosting = hostedMeet.use();
+  const sharing = useSharing((invite) => setNotice(`You've arrived. ${invite.from} can see you're here.`));
   const hash = useSyncExternalStore(watchHash, readHash, () => "");
   const panel = opened.kind === "none" ? panelFromHash(hash, places) : opened;
   const me = here.fix && onCampus(here.fix.at) ? here.fix.at : null;
@@ -192,7 +220,7 @@ export function CampusMap() {
     const place = pin && places.find((p) => p.id === pin.properties.id);
     if (place) return show(place);
 
-    const building = m.queryRenderedFeatures(event.point, { layers: ["model-taps", "buildings-3d"] })[0]?.properties;
+    const building = m.queryRenderedFeatures(event.point, { layers: ["model-taps", "buildings-3d", "flat-buildings"] })[0]?.properties;
     if (!building) {
       // A few real buildings have no traced outline yet, so tapping close to their middle counts.
       const { lng, lat } = event.lngLat;
@@ -231,7 +259,7 @@ export function CampusMap() {
           container: container.current,
           style: campusStyle(isLight()),
           center: ESUT_CENTER,
-          ...(settings.get().view === "3d" ? TILTED : FLAT),
+          ...(settings.get().view === "2d" ? FLAT : TILTED),
           minZoom: 14,
           maxZoom: 21.5, // right up to a building, to see its windows and doors
           maxPitch: 70,
@@ -263,7 +291,6 @@ export function CampusMap() {
         made.once("idle", () => void saveOfflineMap().catch(() => {}));
       });
       made.on("click", (event) => tapped(event));
-      made.on("pitchend", () => setTilt(made.getPitch() > 10));
     }
 
     start().catch(() => !cancelled && setTrouble("offline"));
@@ -290,6 +317,7 @@ export function CampusMap() {
         if (gone) return;
         models.current = modelLayer(buildingModels, (id) => setModelled((list) => [...list, id]));
         map.addLayer(models.current, "model-taps");
+        setModelsIn(true);
       })
       .catch(() => {}); // the plain blocks stay
     return () => {
@@ -314,12 +342,41 @@ export function CampusMap() {
     map.setPaintProperty("buildings-3d", "fill-extrusion-height", buildingHeight(floors));
   }, [map, places]);
 
+  // One chip filters the pins (here) and the list (SearchPanel) the same way.
+  useEffect(() => {
+    if (!map) return;
+    for (const id of ["place-dots", "place-names"]) map.setFilter(id, pinFilter(group));
+  }, [map, group]);
+
+  // 3D or flat. The real buildings and trees are a separate layer that arrives later, so look again then.
+  useEffect(() => {
+    if (map) setLook(map, flat, isLight());
+  }, [map, flat, modelsIn]);
+
+  // Honest about crowding: when names are hidden because places sit close together, say how many.
+  const countNames = useEffectEvent(() => {
+    if (!map) return;
+    const box = map.getBounds();
+    const here = places.filter((p) => inGroup(p, group) && box.contains([p.lng, p.lat]));
+    const shown = new Set(map.queryRenderedFeatures({ layers: ["place-names"] }).map((f) => String(f.properties.id)));
+    setCrowd({ named: here.filter((p) => shown.has(p.id)).length, total: here.length });
+  });
+  useEffect(() => {
+    if (!map) return;
+    const count = () => countNames();
+    map.on("idle", count);
+    return () => {
+      map.off("idle", count);
+    };
+  }, [map]);
+
   const litPlace = selected ?? (panel.kind === "route" ? trip?.to : undefined) ?? null;
   useEffect(() => {
     if (!map) return;
     const named = places.flatMap(outlines);
     const lit = litPlace ? outlines(litPlace) : [];
     map.setPaintProperty("buildings-3d", "fill-extrusion-color", buildingColour(isLight(), lit, named));
+    map.setPaintProperty("flat-buildings", "fill-color", flatBuildingColour(isLight(), lit));
   }, [map, places, litPlace]);
 
   // Hide the plain block wherever the real building stands, and make that building glow when chosen.
@@ -423,11 +480,10 @@ export function CampusMap() {
     setNotice(`You're ${formatDistance(metresBetween(fix.at, ESUT_CENTER))} from campus, so you're off this map.`);
   }
 
-  function toggleView() {
-    if (!map) return;
-    const next = !tilted;
-    setTilt(next);
-    map.easeTo({ pitch: next ? TILTED.pitch : 0, bearing: next ? map.getBearing() || TILTED.bearing : 0, duration: 900 });
+  // The flat plan is read straight from above; the 3D map tilts so buildings stand up.
+  function chooseLook(nextFlat: boolean) {
+    setFlat(nextFlat);
+    map?.easeTo({ pitch: nextFlat ? 0 : TILTED.pitch, bearing: nextFlat ? 0 : map.getBearing() || TILTED.bearing, duration: reducedMotion() ? 0 : 900 });
   }
 
   // Eye level, standing where the map is looking and facing the way it faces.
@@ -442,7 +498,7 @@ export function CampusMap() {
   const walk = walking ?? (map && hash === "#walk" ? { at: ESUT_CENTER, facing: 125 } : null);
 
   function resetView() {
-    map?.easeTo({ ...(tilted ? TILTED : FLAT), center: ESUT_CENTER, duration: 900 });
+    map?.easeTo({ ...(flat ? FLAT : TILTED), center: ESUT_CENTER, duration: 900 });
   }
 
   // ---- Looking around a 3D building ----
@@ -584,7 +640,7 @@ export function CampusMap() {
     const to = trip?.to;
     setTrip(null);
     open(to ? { kind: "place", place: to } : NONE);
-    map?.easeTo({ pitch: tilted ? TILTED.pitch : 0, duration: 600 });
+    map?.easeTo({ pitch: flat ? 0 : TILTED.pitch, duration: 600 });
   }
 
   function chooseSpot(choosingStart: boolean) {
@@ -599,6 +655,10 @@ export function CampusMap() {
   }
 
   const makeWalker = useCallback(() => ready!.makeMarker("me-dot"), [ready]);
+
+  // Where a friend's invite leads: our own place when the link names one, else the shared spot.
+  const meetPlace = (i: Invite): Place =>
+    places.find((p) => p.id === i.placeId) ?? { id: `meet-${i.id}`, name: i.spot, category: "other", lng: i.at[0], lat: i.at[1], source: "shared" };
   const clear = panel.kind === "none" || panel.kind === "place";
 
   return (
@@ -611,57 +671,125 @@ export function CampusMap() {
         role="region"
       />
 
-      {clear ? (
-        <div className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 lg:right-auto lg:left-4 lg:w-96">
-          <button
-            type="button"
-            onClick={() => open({ kind: "search", query: "", choosingStart: false })}
-            className="flex min-h-13 w-full items-center gap-3 rounded-full bg-surface px-5 text-left text-lg text-muted shadow-xl ring-1 ring-line"
-          >
-            <Search aria-hidden size={20} className="text-sunrise-ink" />
-            Search places
-          </button>
-          {/* Honest label: nobody on our team has checked this map yet. */}
-          <p className="pointer-events-none mt-2 ml-2 inline-flex items-center gap-2 rounded-full bg-page/90 px-3 py-1.5 text-sm font-semibold">
-            <span aria-hidden className="size-2 rounded-full bg-sunrise" />
-            Draft map, not yet checked on foot
-          </p>
-          {notice ? (
-            <p role="status" className="mt-2 rounded-2xl bg-surface px-4 py-3 shadow-xl ring-1 ring-line">
+      {/* Top of the map: search with the menu button, the chips, then any message. Nothing else. */}
+      {clear || panel.kind === "route" || panel.kind === "walk" ? (
+        <div
+          className={`absolute inset-x-3 z-10 space-y-2 lg:right-auto lg:left-4 lg:w-96 ${
+            // While walking, the turn card sits at the top, so the sharing bar goes under it.
+            panel.kind === "walk" ? "top-32" : "top-[max(0.75rem,env(safe-area-inset-top))]"
+          }`}
+        >
+          {clear ? (
+            <div className="flex min-h-13 items-center rounded-full bg-surface shadow-xl ring-1 ring-line">
+              <button type="button" onClick={() => setMenu(true)} aria-label="Open the map menu" aria-haspopup="dialog" className="grid size-13 shrink-0 place-items-center rounded-full text-ink active:bg-surface-raised">
+                <Menu aria-hidden size={22} />
+              </button>
+              <button
+                type="button"
+                onClick={() => open({ kind: "search", query: "", choosingStart: false })}
+                className="flex min-h-13 min-w-0 flex-1 items-center gap-3 rounded-r-full pr-5 text-left text-lg text-muted"
+              >
+                <Search aria-hidden size={20} className="text-sunrise-ink" />
+                Search places
+              </button>
+            </div>
+          ) : null}
+          {panel.kind === "none" ? (
+            <div role="group" aria-label="Show only" className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+              <Chip on={group === null} onClick={() => setGroup(null)} label="All places" />
+              {(Object.keys(groups) as Group[]).map((g) => (
+                <Chip key={g} on={group === g} onClick={() => setGroup(group === g ? null : g)} label={groups[g].label} />
+              ))}
+            </div>
+          ) : null}
+          {sharing ? <SharingBar invite={sharing} /> : null}
+          {panel.kind === "none" ? (
+            <HostBar
+              map={map}
+              makeMarker={ready?.makeMarker ?? null}
+              // The card sits at the top, so aim a little below the middle to keep the friend in sight.
+              onShow={(at) => map?.easeTo({ center: at, zoom: Math.max(map.getZoom(), 17.6), offset: [0, map.getContainer().clientHeight * 0.12], duration: 800 })}
+            />
+          ) : null}
+          {notice && clear ? (
+            <p role="status" className="rounded-2xl bg-surface px-4 py-3 shadow-xl ring-1 ring-line">
               {notice}
             </p>
           ) : null}
         </div>
       ) : null}
 
-      {clear && map ? (
-        <div className={`absolute right-3 z-10 flex flex-col gap-2 ${selected ? "top-32 lg:top-auto lg:bottom-12" : "bottom-12"}`}>
-          <MapButton onClick={toggleView} label={tilted ? "Switch to flat map" : "Switch to 3D map"}>
-            {tilted ? <Square aria-hidden size={20} /> : <Box aria-hidden size={20} />}
-          </MapButton>
-          <MapButton onClick={walkHere} label="Walk around at eye level (first person and Explore)">
-            <Footprints aria-hidden size={20} />
-          </MapButton>
-          <MapButton onClick={resetView} label="Back to campus centre">
-            <School aria-hidden size={20} />
-          </MapButton>
-          <MapButton onClick={locate} label="Show where I am" busy={here.status === "asking"}>
-            <LocateFixed aria-hidden size={20} className={me ? "text-sunrise-ink" : ""} />
-          </MapButton>
-        </div>
+      {/* Bottom of the map: "I'm lost" and "Show where I am", and one honest line under them. */}
+      {panel.kind === "none" && map ? (
+        <>
+          {/* The big friendly way out for a student who doesn't know where they are.
+              Enyioma's "lost" drawing goes here once the final artwork exists. */}
+          <button
+            type="button"
+            onClick={() => open({ kind: "lost" })}
+            className="press absolute bottom-14 left-3 z-10 flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise shadow-lg lg:left-4"
+          >
+            <CircleHelp aria-hidden size={20} />
+            I&apos;m lost
+          </button>
+          <div className="absolute right-3 bottom-14 z-10">
+            <MapButton onClick={locate} label="Show where I am" busy={here.status === "asking"}>
+              <LocateFixed aria-hidden size={22} className={me ? "text-sunrise-ink" : ""} />
+            </MapButton>
+          </div>
+          {/* Honest label: nobody on our team has checked this map yet. When names are hidden
+              because places are crowded, it says how many, and opens the list. */}
+          <button
+            type="button"
+            onClick={() => open({ kind: "search", query: "", choosingStart: false })}
+            className="absolute bottom-2 left-3 z-10 flex min-h-10 max-w-[calc(100%-4.5rem)] items-center gap-2 rounded-2xl bg-page/90 px-3 py-1 text-left text-sm font-semibold lg:left-4"
+          >
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-sunrise" />
+            <span>
+              {crowd && crowd.total > crowd.named
+                ? `Draft map · ${crowd.named} of ${crowd.total} names shown. Zoom in, or tap for the list`
+                : "Draft map, not yet checked on foot"}
+            </span>
+          </button>
+        </>
       ) : null}
 
-      {/* The big friendly way out for a student who doesn't know where they are.
-          Enyioma's "lost" drawing goes here once the final artwork exists. */}
-      {panel.kind === "none" && map ? (
-        <button
-          type="button"
-          onClick={() => open({ kind: "lost" })}
-          className="press absolute bottom-12 left-3 z-10 flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise shadow-lg lg:left-4"
-        >
-          <CircleHelp aria-hidden size={20} />
-          I&apos;m lost
-        </button>
+      <SideMenu
+        open={menu}
+        flat={flat}
+        meetNote={hosting ? "A meet-up is on" : null}
+        onLook={chooseLook}
+        onMeet={() => open({ kind: "meet", spot: null })}
+        onWalk={walkHere}
+        onSaved={() => open({ kind: "search", query: "", choosingStart: false })}
+        onCentre={resetView}
+        onReport={() => open({ kind: "pick", choosingStart: false })}
+        onClose={() => setMenu(false)}
+      />
+
+      {panel.kind === "meet" ? (
+        <MeetPanel
+          places={places}
+          spot={panel.spot}
+          onSpot={(spot) => open({ kind: "meet", spot })}
+          onPickOnMap={() => open({ kind: "pick", choosingStart: false, forMeet: true })}
+          onSent={() => open(NONE)}
+          onArea={onCampus}
+          onClose={() => open(NONE)}
+        />
+      ) : null}
+
+      {panel.kind === "invite" ? (
+        <InviteSheet
+          invite={panel.invite}
+          onComing={() => {
+            stopSharing(); // one meet-up at a time
+            walkingMeet.set(panel.invite);
+            void plan(meetPlace(panel.invite), "me");
+          }}
+          onJustWay={() => void plan(meetPlace(panel.invite), "me")}
+          onClose={() => open(NONE)}
+        />
       ) : null}
 
       {panel.kind === "lost" ? (
@@ -682,6 +810,8 @@ export function CampusMap() {
           me={me}
           start={panel.query}
           choosingStart={panel.choosingStart}
+          group={group}
+          onGroup={setGroup}
           onPick={(place) => {
             if (panel.choosingStart && trip) void plan(trip.to, { name: place.name, at: placePoint(place) });
             else show(place);
@@ -700,12 +830,20 @@ export function CampusMap() {
           <div className="absolute inset-x-0 bottom-0 z-20 rounded-t-3xl bg-page px-5 py-5 shadow-2xl ring-1 ring-line lg:right-auto lg:bottom-4 lg:left-4 lg:w-96 lg:rounded-3xl">
             <p className="font-semibold">Move the map until the ring is on the right spot.</p>
             <div className="mt-4 flex gap-2">
-              <Button look="main" className="flex-1" onClick={() => chooseSpot(panel.choosingStart)}>
-                {panel.choosingStart ? "Start from here" : "Add a place here"}
+              <Button
+                look="main"
+                className="flex-1"
+                onClick={() => {
+                  const c = map?.getCenter();
+                  if (panel.forMeet) return c && open({ kind: "meet", spot: { name: "A spot on the map", at: [c.lng, c.lat] } });
+                  chooseSpot(panel.choosingStart);
+                }}
+              >
+                {panel.forMeet ? "Meet here" : panel.choosingStart ? "Start from here" : "Add a place here"}
               </Button>
-              <Button onClick={() => open(panel.choosingStart ? { kind: "route" } : NONE)}>Cancel</Button>
+              <Button onClick={() => open(panel.forMeet ? { kind: "meet", spot: null } : panel.choosingStart ? { kind: "route" } : NONE)}>Cancel</Button>
             </div>
-            {!panel.choosingStart ? (
+            {!panel.choosingStart && !panel.forMeet ? (
               <Button
                 className="mt-2 w-full"
                 onClick={() => {
@@ -817,6 +955,19 @@ function noGps(): string {
   return gps.get().status === "denied"
     ? "Location is turned off for this app. Allow it in your browser's site settings."
     : "Your phone couldn't find where you are. Check that location is on, and try again outside.";
+}
+
+function Chip({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold shadow-md ${on ? "bg-sunrise text-on-sunrise" : "bg-surface text-ink ring-1 ring-line"}`}
+    >
+      {label}
+    </button>
+  );
 }
 
 function MapButton({

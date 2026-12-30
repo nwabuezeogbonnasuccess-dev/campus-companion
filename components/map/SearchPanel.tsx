@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, Crosshair, LocateFixed, MapPinPlus, X } from "lucide-react";
 import { categoryIcons, Row } from "@/components/map/bits";
 import { formatDistance, metresBetween, type LngLat } from "@/lib/geo";
-import { categories, recentIds, savedIds, type Category, type Place } from "@/lib/places";
+import { categories, groups, inGroup, recentIds, savedIds, type Group, type Place } from "@/lib/places";
 import { departmentFound, searchPlaces } from "@/lib/search";
 
 // Full-screen search. Used to find a place, and to choose where a walk starts from.
@@ -13,6 +13,8 @@ export function SearchPanel({
   me,
   start,
   choosingStart,
+  group,
+  onGroup,
   onPick,
   onMe,
   onMap,
@@ -22,19 +24,20 @@ export function SearchPanel({
   me: LngLat | null;
   start: string; // words already typed, when another page sent us here
   choosingStart: boolean;
+  group: Group | null; // the same chip as on the map
+  onGroup: (group: Group | null) => void;
   onPick: (place: Place) => void;
   onMe: () => void;
   onMap: () => void; // point at the spot on the map instead
   onClose: () => void;
 }) {
   const [query, setQuery] = useState(start);
-  const [group, setGroup] = useState<Category | null>(null);
   const saved = savedIds.use();
   const recent = recentIds.use();
 
   const byId = (ids: string[]) => ids.flatMap((id) => places.find((p) => p.id === id) ?? []);
-  const groups = (Object.keys(categories) as Category[]).filter((c) => places.some((p) => p.category === c));
-  const pool = group ? places.filter((p) => p.category === group) : places;
+  const chips = (Object.keys(groups) as Group[]).filter((g) => places.some((p) => inGroup(p, g)));
+  const pool = places.filter((p) => inGroup(p, group));
   const typed = query.trim();
   const browsing = !typed && !group;
   // Nearest first. Search keeps this order between equally good matches.
@@ -115,19 +118,19 @@ export function SearchPanel({
           </ul>
         ) : null}
 
-        {groups.length > 1 ? (
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 py-3 [scrollbar-width:none]">
-            {groups.map((c) => (
+        {chips.length > 1 ? (
+          <div role="group" aria-label="Show only" className="-mx-5 flex gap-2 overflow-x-auto px-5 py-3 [scrollbar-width:none]">
+            {[null, ...chips].map((g) => (
               <button
-                key={c}
+                key={g ?? "all"}
                 type="button"
-                aria-pressed={group === c}
-                onClick={() => setGroup(group === c ? null : c)}
+                aria-pressed={group === g}
+                onClick={() => onGroup(g === null || group === g ? null : g)}
                 className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${
-                  group === c ? "bg-sunrise text-on-sunrise" : "bg-surface text-ink ring-1 ring-line"
+                  group === g ? "bg-sunrise text-on-sunrise" : "bg-surface text-ink ring-1 ring-line"
                 }`}
               >
-                {categories[c]}
+                {g ? groups[g].label : "All places"}
               </button>
             ))}
           </div>
@@ -146,7 +149,11 @@ export function SearchPanel({
           </>
         ) : null}
 
-        {browsing ? <h2 className="mt-3 font-display text-lg font-bold">All places</h2> : null}
+        {!typed ? (
+          <h2 className="mt-3 font-display text-lg font-bold">
+            {group ? groups[group].label : "All places"} <span className="font-sans text-base font-normal text-muted">{results.length}</span>
+          </h2>
+        ) : null}
         {results.length ? (
           list(results)
         ) : (

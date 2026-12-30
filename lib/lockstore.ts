@@ -68,6 +68,14 @@ function memory([command, key, ...rest]: Arg[]): unknown {
       const end = Number(rest[1]);
       return list.slice(Number(rest[0]), end < 0 ? undefined : end + 1);
     }
+    case "DEL":
+      return mem.delete(k) ? 1 : 0;
+    case "EXPIRE": {
+      // Good enough for testing: forget the record after that many seconds.
+      if (!mem.has(k)) return 0;
+      setTimeout(() => mem.delete(k), Number(rest[0]) * 1000).unref?.();
+      return 1;
+    }
     default:
       throw new Error(`Not supported here: ${command}`);
   }

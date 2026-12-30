@@ -138,11 +138,11 @@ function OfflineMap() {
   );
 }
 
-// Shows Enyioma's welcome tour again, on the Home screen.
+// Shows the welcome (Enyioma and five things worth knowing) again, on the Home screen.
 function WelcomeAgain() {
   const router = useRouter();
   return (
-    <Line label="Welcome tour" detail="The five short screens you saw the first time">
+    <Line label="Welcome" detail="The short list you saw the first time">
       <Button
         onClick={() => {
           welcomeSeen.set(false);

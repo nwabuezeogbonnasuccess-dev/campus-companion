@@ -190,8 +190,29 @@ details[open] > .unfold {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
 }
 
+/* The map's side menu slides in from the left. Movement only, no fade. */
+@keyframes menu-in {
+  from {
+    transform: translateX(-32px);
+  }
+}
+.side-menu[open] {
+  animation: menu-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Meet a friend: the friend walking towards you. A cream ring, so it never looks like your own blue dot. */
+.friend-dot {
+  width: 26px;
+  height: 26px;
+  border: 4px solid var(--sunrise);
+  border-radius: 9999px;
+  background: #faf3e6;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sheet-up {
+  .sheet-up,
+  .side-menu[open] {
     animation: none;
   }
 }

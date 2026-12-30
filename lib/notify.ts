@@ -25,6 +25,14 @@ export async function alertPhones(): Promise<number> {
   return Object.keys(asRecord(flat)).length;
 }
 
+// One alert to one phone (Meet a friend). Quietly does nothing when alerts aren't set up or the phone said no.
+export async function notifyPhone(subscription: Subscription, title: string, body: string, url: string) {
+  if (!ready) return;
+  await webpush.sendNotification(subscription, JSON.stringify({ title, body, url }), { TTL: 60 * 10 }).catch(() => {});
+}
+
+export const alertsReady = ready;
+
 export async function notifyFounder(title: string, body: string) {
   if (!ready) return;
   const [flat] = await run([["HGETALL", KEY]]);

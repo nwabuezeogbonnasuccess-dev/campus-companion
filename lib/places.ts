@@ -30,6 +30,22 @@ export const categories = {
 } as const;
 export type Category = keyof typeof categories;
 
+// The few big groups shown as chips on the map. Every category belongs to exactly one,
+// so one tap filters the pins and the list the same way.
+export const groups = {
+  academic: { label: "Academic", kinds: ["faculty", "lecture", "office", "study"] },
+  hostel: { label: "Hostels", kinds: ["hostel"] },
+  gate: { label: "Gates", kinds: ["gate"] },
+  shops: { label: "Food and shops", kinds: ["food", "shopping", "books", "printing", "laundry", "money", "repairs"] },
+  facilities: { label: "Facilities", kinds: ["health", "worship", "sport", "transport", "building", "other"] },
+} as const satisfies Record<string, { label: string; kinds: readonly Category[] }>;
+export type Group = keyof typeof groups;
+
+export const groupOf = (c: Category): Group =>
+  (Object.keys(groups) as Group[]).find((g) => (groups[g].kinds as readonly Category[]).includes(c)) ?? "facilities";
+
+export const inGroup = (p: Place, g: Group | null) => g === null || groupOf(p.category) === g;
+
 // The groups shown on the Services tab.
 export const serviceCategories: Category[] = [
   "food", "books", "printing", "laundry", "shopping", "transport", "money", "repairs", "health",
