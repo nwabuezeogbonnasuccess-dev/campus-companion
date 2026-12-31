@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, Crosshair, LocateFixed, MapPinPlus, X } from "lucide-react";
 import { categoryIcons, Row } from "@/components/map/bits";
-import { PlaceKey } from "@/components/map/PlaceKey";
+import { Signpost } from "@/components/map/Signpost";
 import { formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { categories, groups, inGroup, recentIds, savedIds, type Group, type Place } from "@/lib/places";
 import { departmentFound, searchPlaces } from "@/lib/search";
@@ -118,7 +118,7 @@ export function SearchPanel({
           </ul>
         ) : null}
 
-        <PlaceKey group={group} onGroup={onGroup} className="my-3 bg-surface shadow-none" />
+        <Signpost group={group} onGroup={onGroup} className="my-3 w-fit" />
 
         {browsing && savedPlaces.length ? (
           <>

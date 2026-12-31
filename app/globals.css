@@ -200,6 +200,18 @@ details[open] > .unfold {
   animation: menu-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* The signpost's boards swing out one after another, like a sign turning in the wind. Pure fun:
+   off for anyone who asks for less motion. */
+@keyframes board-swing {
+  from {
+    transform: rotate(-6deg) translateY(10px);
+  }
+}
+.signpost-board {
+  animation: board-swing 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
 /* Meet a friend: the friend walking towards you. A cream ring, so it never looks like your own blue dot. */
 .friend-dot {
   width: 26px;
@@ -212,7 +224,8 @@ details[open] > .unfold {
 
 @media (prefers-reduced-motion: reduce) {
   .sheet-up,
-  .side-menu[open] {
+  .side-menu[open],
+  .signpost-board {
     animation: none;
   }
 }

@@ -8,7 +8,7 @@ import { Button } from "@/components/map/bits";
 import { LostPanel } from "@/components/map/LostPanel";
 import { HostBar, InviteSheet, SharingBar, stopSharing, useSharing } from "@/components/map/Meet";
 import { MeetPanel, type Spot } from "@/components/map/MeetPanel";
-import { PlaceKey } from "@/components/map/PlaceKey";
+import { Signpost } from "@/components/map/Signpost";
 import { PlaceForm } from "@/components/map/PlaceForm";
 import { PlaceSheet } from "@/components/map/PlaceSheet";
 import { ReportForm } from "@/components/map/ReportForm";
@@ -36,7 +36,7 @@ import {
 } from "@/lib/map-style";
 import type { ModelLayer } from "@/lib/models";
 import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
-import { PIN_RATIO, pinImage, pinLook } from "@/lib/pins";
+import { PIN_RATIO, pinImage } from "@/lib/pins";
 import { readInvite, walkingMeet, hostedMeet, type Invite } from "@/lib/meet-client";
 import { groupOf, groups, inGroup, outlines, placePoint, rememberRecent, usePlaces, type Group, type Place } from "@/lib/places";
 import { findRoute, loadNetwork, type PathsFile, type Route } from "@/lib/routing";
@@ -777,7 +777,7 @@ export function CampusMap() {
               </MapButton>
             </div>
           </div>
-          <PlaceKey group={group} onGroup={pickGroup} className="pointer-events-auto" />
+          <Signpost group={group} onGroup={pickGroup} className="pointer-events-auto self-start" />
           {/* Honest label: nobody on our team has checked this map yet. It also says when a kind
               of place is picked, or when names are hidden because places are crowded. Opens the list. */}
           <button
@@ -788,7 +788,7 @@ export function CampusMap() {
             <span aria-hidden className="size-2 shrink-0 rounded-full bg-sunrise" />
             <span>
               {group
-                ? `Draft map · Only ${groups[group].label.toLowerCase()} shown. Tap ${pinLook[group].short} again for all`
+                ? `Draft map · Only ${groups[group].label.toLowerCase()} shown. Use the signpost for all`
                 : crowd && crowd.total > crowd.named
                   ? `Draft map · ${crowd.named} of ${crowd.total} names shown. Zoom in, or tap for the list`
                   : "Draft map, not yet checked on foot"}

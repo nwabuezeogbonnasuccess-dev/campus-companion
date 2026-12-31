@@ -5,7 +5,7 @@
 // A real <dialog> keeps the keyboard inside it while open, and Escape or a tap outside closes it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bookmark, Box, ChevronDown, CircleHelp, Download, Flag, Footprints, Map as MapIcon, School, Square, Users, X, type LucideIcon } from "lucide-react";
-import { PinShape } from "@/components/map/PlaceKey";
+import { PinShape } from "@/components/map/Signpost";
 import { HelpList } from "@/components/Welcome";
 import { groups, type Group } from "@/lib/places";
 import { hasOfflineMap } from "@/lib/offline-map";
