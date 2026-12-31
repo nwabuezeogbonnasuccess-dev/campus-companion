@@ -2,6 +2,10 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { Guide } from "@/content/guides";
+import { PenCircle } from "@/components/Notebook";
+
+// Each circle leans its own way, like circles drawn by hand down a page.
+const LEANS = [-8, 5, -3, 9, -6, 2, -10, 7, -2, 4];
 
 // The guides as a path, in the order a fresher meets each thing: one numbered stop per
 // guide, joined by a line. Finished guides get a filled stop; ones still being written say so.
@@ -14,20 +18,20 @@ export function GuideList({ guides, base, numbered = true }: { guides: Guide[]; 
         const last = i === guides.length - 1;
         return (
           <li key={g.slug} className="relative" style={{ "--i": i } as CSSProperties}>
-            {last ? null : <span aria-hidden className="absolute top-12 bottom-0 left-[1.1875rem] w-0.5 bg-line" />}
+            {/* The path between stops: a dashed pencil line down the page. */}
+            {last ? null : <span aria-hidden className="absolute top-13 bottom-1 left-[1.3125rem] border-l-2 border-dashed border-line" />}
             <Link href={`${base}/${g.slug}`} className="press group flex min-h-18 items-start gap-4 py-2.5">
-              <span
-                aria-hidden
-                className={`relative grid size-10 shrink-0 place-items-center rounded-full font-display text-lg font-bold ${
-                  written ? "bg-sunrise text-on-sunrise" : "bg-surface text-ink ring-2 ring-line"
-                }`}
-              >
-                {numbered ? i + 1 : <span className={`size-2.5 rounded-full ${written ? "bg-on-sunrise" : "bg-muted"}`} />}
-              </span>
-              <span className="min-w-0 flex-1 pt-1">
+              {numbered ? (
+                <PenCircle n={i + 1} done={written} lean={LEANS[i % LEANS.length]} />
+              ) : (
+                <span aria-hidden className="grid size-11 shrink-0 place-items-center">
+                  <span className={`size-3 rounded-full ${written ? "bg-sunrise" : "border-2 border-muted"}`} />
+                </span>
+              )}
+              <span className="min-w-0 flex-1 pt-1.5">
                 <span className="block font-display text-xl leading-tight font-semibold">{g.title}</span>
                 <span className="mt-0.5 block text-muted">
-                  {written ? "Ready to read" : `Being written. Will answer ${g.questions.length} questions`}
+                  {written ? "Ready to read" : `Being written · will answer ${g.questions.length} questions`}
                 </span>
               </span>
               <ChevronRight aria-hidden size={20} className="mt-2.5 shrink-0 text-muted" />

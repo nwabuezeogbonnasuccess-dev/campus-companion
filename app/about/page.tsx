@@ -26,7 +26,8 @@ export default function About() {
   return (
     <PageShell title={brand.name} intro={brand.tagline} above={<BackLink href="/more" label="More" />}>
       <div className="relative -mx-5 aspect-[16/10] overflow-hidden sm:mx-0 sm:rounded-3xl">
-        <Image src="/images/campus-home.webp" alt="ESUT Agbani in our 3D campus map" fill sizes="(min-width: 768px) 768px, 100vw" className="object-cover" />
+        {/* unoptimized: the image resizer can't pass the private-preview lock (see components/Home.tsx) */}
+        <Image src="/images/campus-home.webp" alt="ESUT Agbani in our 3D campus map" fill unoptimized sizes="(min-width: 768px) 768px, 100vw" className="object-cover" />
       </div>
 
       <p className="mt-8 max-w-[52ch] text-xl leading-relaxed">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, ListChecks } from "lucide-react";
 import { GuideList } from "@/components/GuideList";
+import { EarthMark, Marker } from "@/components/Notebook";
 import { PageShell } from "@/components/PageShell";
 import { fresherGuides } from "@/content/guides";
 
@@ -12,8 +13,13 @@ export default function Freshers() {
   return (
     <PageShell
       title="Freshers' Centre"
-      intro="Everything about your first year at ESUT, in the order you'll meet it. Written from real student experience."
+      intro={
+        <>
+          Everything about your first year at ESUT, in the order you&apos;ll meet it. <Marker delay={500}>Written from real student experience.</Marker>
+        </>
+      }
     >
+      <EarthMark className="mb-3" />
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="font-display text-2xl font-bold">Your first year, step by step</h2>
         {ready ? (
@@ -28,7 +34,7 @@ export default function Freshers() {
 
       <Link
         href="/freshers/checklist"
-        className="press mt-10 flex items-center gap-4 rounded-2xl bg-surface px-5 py-4 ring-1 ring-line"
+        className="press taped mt-12 flex -rotate-1 items-center gap-4 rounded-sm bg-surface-raised px-5 py-5 shadow-lg"
       >
         <ListChecks aria-hidden size={22} className="shrink-0 text-sunrise-ink" />
         <span className="flex-1">

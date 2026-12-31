@@ -7,25 +7,38 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Footprints, MapPin, Navigation, Search, Settings } from "lucide-react";
+import { ChevronRight, Footprints, MapPin, Moon, Navigation, Search, Settings, Sun } from "lucide-react";
+import { checklistGroups } from "@/components/Checklist";
+import { Enyioma } from "@/components/Enyioma";
+import { EarthMark, Marker } from "@/components/Notebook";
 import { answers } from "@/content/answers";
 import { notices } from "@/content/updates";
 import { brand } from "@/lib/brand";
 import { Welcome } from "@/components/Welcome";
 import { usePlaces, type Place } from "@/lib/places";
 import { searchPlaces } from "@/lib/search";
+import { clockTime, daylightAt, seasonOf, sunTimes } from "@/lib/daylight";
 import { useBrowserValue } from "@/lib/store";
+import { doneTasks } from "@/lib/student";
 
-// Places students look for most in their first weeks, in the order a fresher meets them.
+// Places students look for most in their first weeks, offered as a quiet "Try: …" line under the search.
 const POPULAR: { id: string; label: string }[] = [
   { id: "library", label: "Library" },
   { id: "gst-complex", label: "GST Complex" },
   { id: "hall-b", label: "Hall B" },
   { id: "admin-block", label: "Admin Block" },
-  { id: "cafeteria", label: "Cafeteria" },
-  { id: "medical-centre", label: "Medical Centre" },
-  { id: "access-bank", label: "Access Bank" },
 ];
+
+// The real sky over Agbani right now, from the same sun maths as the map (lib/daylight.ts).
+// Useful, not decoration: a student sees how much daylight is left for walking across campus.
+function skyNow(): string {
+  const now = new Date();
+  const { rise, set } = sunTimes(now);
+  const season = seasonOf(now) === "wet" ? "Rainy season" : "Dry season";
+  if (now < rise) return `${season} · sunrise ${clockTime(rise)}`;
+  if (now < set) return `${season} · sun sets ${clockTime(set)}`;
+  return `${season} · sunrise ${clockTime(sunTimes(new Date(now.getTime() + 86_400_000)).rise)}`;
+}
 
 const mapFind = (what: string) => `/map#find=${encodeURIComponent(what)}`;
 
@@ -39,6 +52,11 @@ export function Home() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const hour = useBrowserValue(() => new Date().getHours(), 9);
+  const sky = useBrowserValue(skyNow, "");
+  const skyTint = useBrowserValue(() => daylightAt().skyColour, "#101b33");
+  const night = useBrowserValue(() => daylightAt().shade < 0.7, false);
+  const ticked = doneTasks.use().length;
+  const tasks = checklistGroups.reduce((n, g) => n + g.tasks.length, 0);
   const places = usePlaces();
 
   // Links shared before the app had a home screen pointed at /#place=..., which is now here.
@@ -61,16 +79,30 @@ export function Home() {
             alt=""
             fill
             priority
+            // Loaded straight, not through Next's image resizer: the resizer fetches without the
+            // access code, so the private-preview lock (proxy.ts) refused it and the picture broke.
+            // It is already a small WebP (about 95 KB).
+            unoptimized
             sizes="100vw"
             className="home-drift object-cover object-[50%_40%]"
           />
+          {/* The real sky over Agbani washes the top of the picture: pale haze by day, gold at dusk, blue at night. */}
+          <div className="absolute inset-0 opacity-45" style={{ background: `linear-gradient(to bottom, ${skyTint}, transparent 55%)` }} />
           {/* fades the picture into the page, so the words below it stay easy to read */}
           <div className="absolute inset-0 bg-gradient-to-b from-page/70 via-page/5 to-page" />
         </div>
 
         <div className="mx-auto flex min-h-[min(68svh,600px)] max-w-3xl flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8">
           <div className="flex items-center justify-between">
-            <p className="font-display text-lg font-semibold">{greeting(hour)}</p>
+            <div>
+              <p className="font-display text-lg font-semibold">{greeting(hour)}</p>
+              {sky ? (
+                <p className="flex items-center gap-1.5 text-sm text-ink/85">
+                  {night ? <Moon aria-hidden size={14} /> : <Sun aria-hidden size={14} />}
+                  {sky}
+                </p>
+              ) : null}
+            </div>
             <Link
               href="/settings"
               aria-label="Settings"
@@ -107,48 +139,43 @@ export function Home() {
                 />
               </div>
             </form>
+            {/* A quiet nudge for anyone who doesn't know what to type yet */}
+            <p className="mt-3 text-muted">
+              Try{" "}
+              {POPULAR.map((p, i) => (
+                <span key={p.id}>
+                  {i ? <span aria-hidden> · </span> : null}
+                  <Link href={`/map#place=${p.id}`} className="inline-block py-1.5 font-semibold text-ink underline decoration-laterite decoration-2 underline-offset-4">
+                    {p.label}
+                  </Link>
+                </span>
+              ))}
+            </p>
           </div>
         </div>
       </section>
 
       <div className="mx-auto max-w-3xl px-5 sm:px-8">
-        {/* Places freshers look for first */}
-        <nav aria-label="Popular places" className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-          <ul className="flex w-max gap-2 pb-1 sm:w-auto sm:flex-wrap">
-            {POPULAR.map((p) => (
-              <li key={p.id}>
-                <Link
-                  href={`/map#place=${p.id}`}
-                  className="flex min-h-11 items-center gap-2 rounded-full border border-line px-4 font-semibold whitespace-nowrap"
-                >
-                  <MapPin aria-hidden size={16} className="text-laterite" strokeWidth={2.5} />
-                  {p.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        {/* Seeing campus before arriving */}
-        <Link
-          href="/map#walk"
-          className="mt-8 flex items-center gap-4 rounded-3xl bg-laterite/15 p-5 ring-1 ring-laterite/40"
-        >
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-laterite text-white">
-            <Footprints aria-hidden size={22} />
-          </span>
-          <span className="flex-1">
-            <span className="block font-display text-xl font-bold">Walk around campus</span>
-            <span className="block text-muted">See ESUT at eye level, from anywhere, before you arrive.</span>
-          </span>
-          <ChevronRight aria-hidden size={20} className="text-muted" />
-        </Link>
-
         {/* Got a class? Say where, and get the way there */}
         <ClassFinder places={places} />
 
+        {/* The first week, with Enyioma: straight into the Freshers handbook */}
+        <Link href="/freshers" className="press mt-6 flex items-center gap-4 rounded-3xl bg-surface-raised p-5 ring-1 ring-line">
+          <Enyioma pose="lost" size={72} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-xl leading-tight font-bold">
+              First week? <Marker delay={700}>Enyioma got lost too.</Marker>
+            </span>
+            <span className="mt-1 block text-muted">
+              {ticked ? `${Math.min(ticked, tasks)} of ${tasks} first-week jobs ticked. Keep going` : "Your first year, step by step, from students who did it"}
+            </span>
+          </span>
+          <ChevronRight aria-hidden size={20} className="shrink-0 text-muted" />
+        </Link>
+
         {/* A few real questions from the help desk */}
-        <section aria-labelledby="asked" className="mt-12">
+        <section aria-labelledby="asked" className="mt-14">
+          <EarthMark className="mb-3" />
           <h2 id="asked" className="font-display text-2xl font-bold">
             Questions freshers ask
           </h2>
@@ -167,8 +194,24 @@ export function Home() {
           </Link>
         </section>
 
+        {/* Seeing campus before arriving: the real 3D campus, big */}
+        <Link href="/map#walk" className="press relative mt-14 block overflow-hidden rounded-3xl ring-1 ring-line">
+          <Image src="/images/campus-home.webp" alt="" width={1200} height={700} unoptimized className="h-44 w-full object-cover object-[50%_60%]" />
+          <span className="absolute inset-0 bg-gradient-to-t from-page via-page/60 to-transparent" />
+          <span className="absolute inset-x-0 bottom-0 flex items-end gap-4 p-5">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-sunrise text-on-sunrise">
+              <Footprints aria-hidden size={22} />
+            </span>
+            <span className="flex-1">
+              <span className="block font-display text-2xl leading-tight font-bold">Walk around campus</span>
+              <span className="block text-ink/85">At eye level, from anywhere, before you arrive.</span>
+            </span>
+          </span>
+        </Link>
+
         {latest ? (
-          <section aria-labelledby="latest" className="mt-12">
+          <section aria-labelledby="latest" className="mt-14">
+            <EarthMark className="mb-3" />
             <h2 id="latest" className="font-display text-2xl font-bold">
               On campus
             </h2>
@@ -196,7 +239,7 @@ function ClassFinder({ places }: { places: Place[] }) {
   const go = (p: Place) => router.push(`/map#to=${encodeURIComponent(p.id)}`);
 
   return (
-    <section aria-labelledby="got-class" className="mt-12 rounded-3xl bg-surface p-5 sm:p-6">
+    <section aria-labelledby="got-class" className="mt-8 rounded-3xl bg-surface p-5 sm:p-6">
       <h2 id="got-class" className="font-display text-3xl font-bold">
         Got a class?
       </h2>

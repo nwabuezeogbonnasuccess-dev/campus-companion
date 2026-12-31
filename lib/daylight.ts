@@ -80,3 +80,23 @@ export function daylightAt(date = new Date()): Daylight {
     skyColour,
   };
 }
+
+// Today's sunrise and sunset over Agbani, from the same sun as the map (good to a minute or two).
+// Found by stepping through the day until the sun's top edge crosses the horizon.
+export function sunTimes(date = new Date()): { rise: Date; set: Date } {
+  const WAT = 3600_000; // Nigerian time is UTC+1, all year
+  const local = new Date(date.getTime() + WAT);
+  const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - WAT;
+  const up = (t: number) => sunPosition(new Date(t)).height > -0.833 * RAD; // the sun's edge, with the air's bending
+  let rise = midnight + 6 * 3600_000;
+  let set = midnight + 18 * 3600_000;
+  for (let t = midnight; t < midnight + 86_400_000; t += 60_000) {
+    if (!up(t) && up(t + 60_000) && t < midnight + 12 * 3600_000) rise = t + 60_000;
+    if (up(t) && !up(t + 60_000) && t > midnight + 12 * 3600_000) set = t + 60_000;
+  }
+  return { rise: new Date(rise), set: new Date(set) };
+}
+
+// "6:42 pm", in Nigerian time whatever the phone's own time zone.
+export const clockTime = (d: Date) =>
+  d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" });

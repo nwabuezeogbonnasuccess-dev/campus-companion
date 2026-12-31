@@ -4,11 +4,12 @@ import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { MapPinPlus, Navigation, Search } from "lucide-react";
 import { categoryIcons } from "@/components/map/bits";
+import { EarthMark } from "@/components/Notebook";
 import { categories, placeLink, serviceCategories, usePlaces } from "@/lib/places";
 import { searchPlaces } from "@/lib/search";
 
-// Services by kind. Kinds with places come first, each with a jump chip at the top; kinds
-// nobody has listed yet are named once at the bottom, instead of a row of empty sections.
+// Services by kind, under a directory board like a market's. Kinds with places get a section each;
+// kinds nobody has listed yet are named once at the bottom, instead of a row of empty sections.
 export function ServiceList() {
   const places = usePlaces();
   const [query, setQuery] = useState("");
@@ -32,19 +33,35 @@ export function ServiceList() {
         />
       </label>
 
+      {/* The market's directory board: every kind of service at a glance, with how many are
+          listed. Tap one to jump down to it. Kinds nobody has listed yet stay on the board, dimmed,
+          so students can see what is missing and add it. */}
       {typed ? null : (
-        <nav aria-label="Jump to" className="-mx-5 mt-4 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-          <ul className="flex w-max gap-2 pb-1 sm:w-auto sm:flex-wrap">
-            {listed.map((c) => {
+        <nav aria-label="Directory of services" className="mt-6 rounded-3xl bg-surface p-3 ring-1 ring-line">
+          <p className="flex items-center gap-3 px-2 pt-1 pb-3 font-display text-lg font-bold">
+            <EarthMark className="w-6" /> Directory
+          </p>
+          <ul className="stagger grid grid-cols-3 gap-2">
+            {serviceCategories.map((c, i) => {
               const Icon = categoryIcons[c];
+              const count = services.filter((p) => p.category === c).length;
+              const short = categories[c].split(/[:,]| and /)[0];
+              const tile = (
+                <>
+                  <Icon aria-hidden size={24} className={count ? "text-sunrise-ink" : "text-muted"} />
+                  <span className="mt-1.5 block text-sm leading-tight font-semibold">{short}</span>
+                  <span className="block text-xs text-muted">{count ? `${count} listed` : "None yet"}</span>
+                </>
+              );
               return (
-                <li key={c}>
+                <li key={c} style={{ "--i": i } as CSSProperties}>
                   <a
-                    href={`#${c}`}
-                    className="press flex min-h-11 items-center gap-2 rounded-full border border-line px-4 font-semibold whitespace-nowrap"
+                    href={count ? `#${c}` : "#not-listed"}
+                    className={`press flex min-h-24 flex-col items-center justify-center rounded-2xl px-1 py-3 text-center ${
+                      count ? "bg-page" : "bg-page/40 opacity-75"
+                    }`}
                   >
-                    <Icon aria-hidden size={16} className="text-sunrise-ink" />
-                    {categories[c].split(/[:,]| and /)[0]}
+                    {tile}
                   </a>
                 </li>
               );
@@ -62,6 +79,7 @@ export function ServiceList() {
         const list = found.filter((p) => p.category === c);
         return (
           <section key={c} id={c} className="mt-10 scroll-mt-6">
+            <EarthMark className="mb-3" />
             <h2 className="flex items-center gap-3 font-display text-2xl font-bold">
               <span className="grid size-10 place-items-center rounded-2xl bg-sunrise/15 text-sunrise-ink">
                 <Icon aria-hidden size={20} />
@@ -92,7 +110,7 @@ export function ServiceList() {
       })}
 
       {!typed && empty.length ? (
-        <section className="mt-12 rounded-3xl border border-dashed border-line p-5">
+        <section id="not-listed" className="mt-12 scroll-mt-6 rounded-3xl border border-dashed border-line p-5">
           <h2 className="font-display text-xl font-bold">Not listed yet</h2>
           <p className="mt-2 text-muted">
             {empty.map((c) => categories[c]).join(", ")}. If you know a good one, add it on the map.

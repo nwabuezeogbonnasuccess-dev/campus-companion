@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowLeft, MapPin, PenLine } from "lucide-react";
 import { AskForm } from "@/components/AskForm";
+import { EarthMark, Marker, PenCircle } from "@/components/Notebook";
 import { PageShell } from "@/components/PageShell";
 import type { Guide } from "@/content/guides";
 
@@ -22,21 +23,19 @@ export function GuidePage({ guide, back }: { guide: Guide; back: { href: string;
       above={<BackLink {...back} />}
       intro={written && guide.checked ? `Last checked ${guide.checked}.` : undefined}
     >
-      {guide.sections.map((s) => (
+      {guide.sections.map((s, n) => (
         <section key={s.heading} className="mb-10 max-w-[60ch]">
-          <h2 className="font-display text-2xl font-bold">{s.heading}</h2>
+          <EarthMark className="mb-3" />
+          <h2 className="font-display text-2xl font-bold">
+            <Marker delay={300 + n * 150}>{s.heading}</Marker>
+          </h2>
           <p className="mt-3 text-lg leading-relaxed">{s.text}</p>
           {s.steps ? (
             <ol className="mt-4 space-y-3">
               {s.steps.map((step, i) => (
-                <li key={step} className="flex gap-4 text-lg leading-relaxed">
-                  <span
-                    aria-hidden
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-surface font-display font-bold text-sunrise-ink"
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="pt-0.5">{step}</span>
+                <li key={step} className="flex gap-3 text-lg leading-relaxed">
+                  <PenCircle n={i + 1} done lean={i % 2 ? 6 : -5} size={36} />
+                  <span className="pt-1">{step}</span>
                 </li>
               ))}
             </ol>
@@ -45,7 +44,8 @@ export function GuidePage({ guide, back }: { guide: Guide; back: { href: string;
       ))}
 
       {guide.questions.length ? (
-        <section className="max-w-[60ch] rounded-3xl bg-surface p-5 sm:p-6">
+        // A note taped into the notebook: what this guide is waiting to answer.
+        <section className="taped mt-4 max-w-[60ch] rotate-[-0.6deg] rounded-sm bg-surface-raised p-5 pt-7 shadow-lg sm:p-6 sm:pt-8">
           <h2 className="flex items-center gap-3 font-display text-2xl font-bold">
             <PenLine aria-hidden size={22} className="text-sunrise-ink" />
             {written ? "Still to confirm" : "Being written"}
@@ -60,9 +60,10 @@ export function GuidePage({ guide, back }: { guide: Guide; back: { href: string;
               <li
                 key={q}
                 style={{ "--i": i } as CSSProperties}
-                className="border-l-4 border-laterite pl-4 text-lg leading-snug font-semibold"
+                className="flex gap-3 text-lg leading-snug font-semibold"
               >
-                {q}
+                <span aria-hidden className="mt-1.5 h-0.5 w-4 shrink-0 -rotate-12 rounded-full bg-laterite" />
+                <span>{q}</span>
               </li>
             ))}
           </ul>
