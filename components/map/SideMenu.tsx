@@ -5,7 +5,9 @@
 // A real <dialog> keeps the keyboard inside it while open, and Escape or a tap outside closes it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bookmark, Box, ChevronDown, CircleHelp, Download, Flag, Footprints, Map as MapIcon, School, Square, Users, X, type LucideIcon } from "lucide-react";
+import { PinShape } from "@/components/map/PlaceKey";
 import { HelpList } from "@/components/Welcome";
+import { groups, type Group } from "@/lib/places";
 import { hasOfflineMap } from "@/lib/offline-map";
 
 export function SideMenu({
@@ -153,8 +155,8 @@ function Fold({ icon: Icon, title, detail, children }: { icon: LucideIcon; title
 // What the marks on the map mean. Honest about what nobody has checked yet.
 function Key({ flat }: { flat: boolean }) {
   const rows: [ReactNode, string][] = [
-    [<Dot key="t" className={flat ? "bg-ink" : "bg-sunrise"} />, "A place our team added"],
-    [<Dot key="o" className={flat ? "bg-sky" : "bg-ink"} />, "A place from OpenStreetMap"],
+    // The shapes of places are in the key at the bottom of the map, which also filters them.
+    ...(Object.keys(groups) as Group[]).map((g): [ReactNode, string] => [<PinShape key={g} group={g} />, groups[g].label]),
     [<Line key="p" className={flat ? "border-dashed border-sunrise-ink" : "border-solid border-haze"} />, "Footpath, not yet checked on foot"],
     [<Line key="r" className="border-solid border-sunrise" thick />, "Your route (a draft route)"],
     [<Line key="h" className="border-dotted border-sunrise" thick />, "No mapped path here: walk with care"],
@@ -170,7 +172,6 @@ function Key({ flat }: { flat: boolean }) {
     </ul>
   );
 }
-const Dot = ({ className }: { className: string }) => <span aria-hidden className={`size-3.5 rounded-full ring-2 ring-page ${className}`} />;
 const Line = ({ className, thick = false }: { className: string; thick?: boolean }) => (
   <span aria-hidden className={`w-9 ${thick ? "border-t-4" : "border-t-2"} ${className}`} />
 );

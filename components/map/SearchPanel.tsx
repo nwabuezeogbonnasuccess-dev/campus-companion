@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, Crosshair, LocateFixed, MapPinPlus, X } from "lucide-react";
 import { categoryIcons, Row } from "@/components/map/bits";
+import { PlaceKey } from "@/components/map/PlaceKey";
 import { formatDistance, metresBetween, type LngLat } from "@/lib/geo";
 import { categories, groups, inGroup, recentIds, savedIds, type Group, type Place } from "@/lib/places";
 import { departmentFound, searchPlaces } from "@/lib/search";
@@ -36,7 +37,6 @@ export function SearchPanel({
   const recent = recentIds.use();
 
   const byId = (ids: string[]) => ids.flatMap((id) => places.find((p) => p.id === id) ?? []);
-  const chips = (Object.keys(groups) as Group[]).filter((g) => places.some((p) => inGroup(p, g)));
   const pool = places.filter((p) => inGroup(p, group));
   const typed = query.trim();
   const browsing = !typed && !group;
@@ -118,23 +118,7 @@ export function SearchPanel({
           </ul>
         ) : null}
 
-        {chips.length > 1 ? (
-          <div role="group" aria-label="Show only" className="-mx-5 flex gap-2 overflow-x-auto px-5 py-3 [scrollbar-width:none]">
-            {[null, ...chips].map((g) => (
-              <button
-                key={g ?? "all"}
-                type="button"
-                aria-pressed={group === g}
-                onClick={() => onGroup(g === null || group === g ? null : g)}
-                className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${
-                  group === g ? "bg-sunrise text-on-sunrise" : "bg-surface text-ink ring-1 ring-line"
-                }`}
-              >
-                {g ? groups[g].label : "All places"}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        <PlaceKey group={group} onGroup={onGroup} className="my-3 bg-surface shadow-none" />
 
         {browsing && savedPlaces.length ? (
           <>

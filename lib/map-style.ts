@@ -59,8 +59,8 @@ const light: typeof dark = {
 };
 
 // The flat map: a clean plan drawn in our own palette, chosen by the founder on 30 Dec 2026
-// (option B, "Night earth"): navy ground, buildings edged in laterite, footpaths as orange dashes,
-// cream pins. No ground pictures, 3D models or trees. Light theme: the same on cream.
+// (option B, "Night earth"): navy ground, buildings edged in laterite, footpaths as orange dashes.
+// Pins keep their shapes and colours in both looks (lib/pins.ts). No ground pictures, 3D models or trees. Light theme: the same on cream.
 const flatDark = {
   page: "#101B33",
   campus: "#1A2A4C",
@@ -69,8 +69,6 @@ const flatDark = {
   path: "#F5A04F",
   building: "#3D2C2A",
   buildingEdge: "#B4602F",
-  pin: "#FAF3E6",
-  pinOsm: "#8FB8DE",
 };
 const flatLight: typeof flatDark = {
   page: "#FAF3E6",
@@ -80,13 +78,11 @@ const flatLight: typeof flatDark = {
   path: "#A8540C",
   building: "#EBD9C4",
   buildingEdge: "#B4602F",
-  pin: "#14213D",
-  pinOsm: "#3F7FBF",
 };
 
 // Layers that only belong to one look. "models" is the Three.js layer of real buildings and trees.
 const ONLY_3D = ["landcover", "park", "ground", "path-edges", "road-edges", "paths", "roads-minor", "roads-major", "buildings-3d", "models"];
-const ONLY_FLAT = ["flat-roads", "flat-paths", "flat-buildings", "flat-building-edges"];
+const ONLY_FLAT = ["flat-roads", "flat-paths", "flat-buildings", "flat-building-edges", "flat-footprints", "flat-footprint-edges"];
 
 // Switches between the 3D map and the flat plan without reloading anything.
 export function setLook(map: MapLibreMap, flat: boolean, lightTheme: boolean) {
@@ -98,14 +94,16 @@ export function setLook(map: MapLibreMap, flat: boolean, lightTheme: boolean) {
   map.setPaintProperty("background", "background-color", flat ? f.page : c.page);
   map.setPaintProperty("campus", "fill-color", flat ? f.campus : c.campus);
   map.setPaintProperty("campus-edge", "line-color", flat ? f.campusEdge : c.campusEdge);
-  const team = flat ? f.pin : c.sunrise;
-  const osm = flat ? f.pinOsm : c.label;
-  map.setPaintProperty("place-dots", "circle-color", ["case", ["==", ["get", "source"], "osm"], osm, team]);
 }
 
 // In the flat plan, the chosen building fills orange like in 3D.
 export function flatBuildingColour(lightTheme: boolean, selected: string[]): ExpressionSpecification {
   return ["case", ["in", ["get", "id"], ["literal", selected]], (lightTheme ? light : dark).sunrise, (lightTheme ? flatLight : flatDark).building];
+}
+
+// The same for our real buildings' own outlines (from the 3D models, lib/footprint.ts), by place.
+export function flatFootprintColour(lightTheme: boolean, selectedPlace: string | null): ExpressionSpecification {
+  return ["case", ["==", ["get", "placeId"], selectedPlace ?? ""], (lightTheme ? light : dark).sunrise, (lightTheme ? flatLight : flatDark).building];
 }
 
 // Only the pins of one chip's group (null = all places).
@@ -205,6 +203,7 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
     shortcuts: empty,
     areas: empty,
     accuracy: empty,
+    footprints: empty, // our real buildings seen from above, filled in as the 3D models load
     // The ground itself: dry grass, green patches, burnt patches and bare red earth, painted from
     // the Copernicus Sentinel-2 image of 19 Dec 2026 (10 m detail) in colours measured from the
     // founder's videos. Made by the ground painter kept with the 3D model scripts.
@@ -412,6 +411,21 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
       paint: { "line-color": (lightTheme ? flatLight : flatDark).buildingEdge, "line-width": ["interpolate", ["linear"], ["zoom"], 15, 0.6, 19, 1.6] },
     },
     {
+      // Our real buildings in the flat plan: their exact shape from the 3D models, not OpenStreetMap's rough outline.
+      id: "flat-footprints",
+      type: "fill",
+      source: "footprints",
+      layout: { visibility: "none" },
+      paint: { "fill-color": flatFootprintColour(lightTheme, null) },
+    },
+    {
+      id: "flat-footprint-edges",
+      type: "line",
+      source: "footprints",
+      layout: { visibility: "none", "line-join": "round" },
+      paint: { "line-color": (lightTheme ? flatLight : flatDark).buildingEdge, "line-width": ["interpolate", ["linear"], ["zoom"], 15, 0.8, 19, 2] },
+    },
+    {
       // The route again, faintly, over the buildings: a building can never hide the way.
       id: "route-over",
       type: "line",
@@ -474,15 +488,17 @@ export function campusStyle(lightTheme: boolean): StyleSpecification {
       paint: { "text-color": c.labelMuted, "text-halo-color": c.halo, "text-halo-width": 1.5 },
     },
     {
+      // Each kind of place has its own shape and colour (lib/pins.ts). The pictures are drawn on the
+      // phone the first time the map asks for them ("styleimagemissing" in components/CampusMap.tsx).
       id: "place-dots",
-      type: "circle",
+      type: "symbol",
       source: "places",
       minzoom: 14.5,
-      paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 15, 4, 18, 8],
-        "circle-color": ["case", ["==", ["get", "source"], "osm"], c.label, c.sunrise],
-        "circle-stroke-color": c.halo,
-        "circle-stroke-width": 2,
+      layout: {
+        "icon-image": ["concat", "pin-", ["get", "group"]],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 15, 0.6, 18, 1],
+        "icon-allow-overlap": true,
+        "icon-pitch-alignment": "viewport",
       },
     },
     {

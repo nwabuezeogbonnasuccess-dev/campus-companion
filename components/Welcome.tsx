@@ -16,7 +16,7 @@ import { createStore } from "@/lib/store";
 export const welcomeSeen = createStore<boolean>("welcome-seen", false);
 
 export const HELP_POINTS: { icon: LucideIcon; title: string; line: string }[] = [
-  { icon: Search, title: "Find a place", line: "Search, or tap a chip like Hostels to see only those." },
+  { icon: Search, title: "Find a place", line: "Search, or tap a shape in the map key to see only that kind." },
   { icon: Route, title: "Follow the orange line", line: "Every route says \u201cDraft route\u201d until our team walks it." },
   { icon: CircleHelp, title: "Lost? No wahala", line: "Tap \u201cI'm lost\u201d and Enyioma tells you what's around you." },
   { icon: Users, title: "Meet a friend", line: "Send a meeting spot and watch your friend come to you." },

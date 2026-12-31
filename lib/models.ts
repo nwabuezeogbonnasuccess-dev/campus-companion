@@ -7,6 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MapLibreMap } from "maplibre-gl";
 import type { BuildingModel, Coat } from "@/content/models";
 import { brand } from "@/lib/brand";
+import { footprintOf, polygonsOf } from "@/lib/footprint";
 import { daylightAt } from "@/lib/daylight";
 import { loadTrees, makeTrees } from "@/lib/nature";
 
@@ -77,11 +78,16 @@ export function dress(building: THREE.Object3D, coat: Coat | undefined, glowColo
 
 // `onShown` is told about each building once it is ready, so its plain block can be hidden.
 // If a file can't download, its block simply stays. `light` makes one building glow orange.
-export type ModelLayer = CustomLayerInterface & { light: (placeId: string | null) => void };
+export type Footprint = GeoJSON.Feature<GeoJSON.Polygon, { placeId: string }>;
+export type ModelLayer = CustomLayerInterface & {
+  light: (placeId: string | null) => void;
+  footprints: () => GeoJSON.FeatureCollection<GeoJSON.Polygon, { placeId: string }>; // for the flat map
+};
 
 export function modelLayer(models: BuildingModel[], onShown: (placeId: string) => void): ModelLayer {
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
+  const outlines: Footprint[] = []; // each building's shape from above, filled in as models load
   // Everything is placed in metres around one point, because map coordinates are too
   // coarse for a graphics chip to place a window frame.
   const middle = models.map((m) => m.at).reduce((s, p) => [s[0] + p[0] / models.length, s[1] + p[1] / models.length], [0, 0]);
@@ -188,6 +194,19 @@ export function modelLayer(models: BuildingModel[], onShown: (placeId: string) =
     const spot = MercatorCoordinate.fromLngLat(model.at);
     building.position.set((spot.x - origin.x) / metre, 0, (spot.y - origin.y) / metre);
     building.rotation.y = THREE.MathUtils.degToRad(model.turn);
+    // Its outline from straight above, for the flat map (lib/footprint.ts). Worked out once, here,
+    // while the building stands on its own, so the shape is exactly the 3D one.
+    try {
+      for (const polygon of polygonsOf(footprintOf(building))) {
+        const lngLat = polygon.map((ring) => {
+          const closed = ring.map(([x, z]) => new MercatorCoordinate(origin.x + x * metre, origin.y + z * metre).toLngLat().toArray() as [number, number]);
+          return [...closed, closed[0]];
+        });
+        outlines.push({ type: "Feature", properties: { placeId: model.placeId }, geometry: { type: "Polygon", coordinates: lngLat } });
+      }
+    } catch {
+      // No flat outline for this one: the flat map keeps its plain block instead.
+    }
     scene.add(building);
     shown.push([model.placeId, building]);
     glow();
@@ -197,6 +216,7 @@ export function modelLayer(models: BuildingModel[], onShown: (placeId: string) =
   }
 
   return {
+    footprints: () => ({ type: "FeatureCollection" as const, features: [...outlines] }),
     id: "models",
     type: "custom",
     renderingMode: "3d",

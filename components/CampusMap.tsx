@@ -8,6 +8,7 @@ import { Button } from "@/components/map/bits";
 import { LostPanel } from "@/components/map/LostPanel";
 import { HostBar, InviteSheet, SharingBar, stopSharing, useSharing } from "@/components/map/Meet";
 import { MeetPanel, type Spot } from "@/components/map/MeetPanel";
+import { PlaceKey } from "@/components/map/PlaceKey";
 import { PlaceForm } from "@/components/map/PlaceForm";
 import { PlaceSheet } from "@/components/map/PlaceSheet";
 import { ReportForm } from "@/components/map/ReportForm";
@@ -25,6 +26,7 @@ import {
   buildingHeight,
   campusStyle,
   flatBuildingColour,
+  flatFootprintColour,
   onlyBuildings,
   pinFilter,
   setLook,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/map-style";
 import type { ModelLayer } from "@/lib/models";
 import { hasOfflineMap, saveOfflineMap } from "@/lib/offline-map";
+import { PIN_RATIO, pinImage, pinLook } from "@/lib/pins";
 import { readInvite, walkingMeet, hostedMeet, type Invite } from "@/lib/meet-client";
 import { groupOf, groups, inGroup, outlines, placePoint, rememberRecent, usePlaces, type Group, type Place } from "@/lib/places";
 import { findRoute, loadNetwork, type PathsFile, type Route } from "@/lib/routing";
@@ -220,6 +223,11 @@ export function CampusMap() {
     const place = pin && places.find((p) => p.id === pin.properties.id);
     if (place) return show(place);
 
+    // In the flat plan, our real buildings are their own outlines.
+    const shape = m.queryRenderedFeatures(event.point, { layers: ["flat-footprints"] })[0];
+    const owner = shape && places.find((p) => p.id === shape.properties.placeId);
+    if (owner) return show(owner);
+
     const building = m.queryRenderedFeatures(event.point, { layers: ["model-taps", "buildings-3d", "flat-buildings"] })[0]?.properties;
     if (!building) {
       // A few real buildings have no traced outline yet, so tapping close to their middle counts.
@@ -291,6 +299,11 @@ export function CampusMap() {
         made.once("idle", () => void saveOfflineMap().catch(() => {}));
       });
       made.on("click", (event) => tapped(event));
+      // Pins are drawn on the phone the first time the map needs each one (lib/pins.ts).
+      made.on("styleimagemissing", ({ id }: { id: string }) => {
+        const group = id.startsWith("pin-") ? (id.slice(4) as Group) : null;
+        if (group && group in groups && !made.hasImage(id)) made.addImage(id, pinImage(group), { pixelRatio: PIN_RATIO });
+      });
     }
 
     start().catch(() => !cancelled && setTrouble("offline"));
@@ -315,7 +328,11 @@ export function CampusMap() {
     import("@/lib/models")
       .then(({ modelLayer }) => {
         if (gone) return;
-        models.current = modelLayer(buildingModels, (id) => setModelled((list) => [...list, id]));
+        models.current = modelLayer(buildingModels, (id) => {
+          setModelled((list) => [...list, id]);
+          // The flat map's outlines of our real buildings grow as each model arrives.
+          (map.getSource("footprints") as GeoJSONSource | undefined)?.setData(models.current!.footprints());
+        });
         map.addLayer(models.current, "model-taps");
         setModelsIn(true);
       })
@@ -377,6 +394,7 @@ export function CampusMap() {
     const lit = litPlace ? outlines(litPlace) : [];
     map.setPaintProperty("buildings-3d", "fill-extrusion-color", buildingColour(isLight(), lit, named));
     map.setPaintProperty("flat-buildings", "fill-color", flatBuildingColour(isLight(), lit));
+    map.setPaintProperty("flat-footprints", "fill-color", flatFootprintColour(isLight(), litPlace?.id ?? null));
   }, [map, places, litPlace]);
 
   // Hide the plain block wherever the real building stands, and make that building glow when chosen.
@@ -387,6 +405,14 @@ export function CampusMap() {
     const extra = buildingModels.filter((m) => modelled.includes(m.placeId)).flatMap((m) => m.hides ?? []);
     map.setFilter("buildings-3d", blocksExcept([...real, ...extra]));
     map.setFilter("model-taps", onlyBuildings(real));
+    // The flat plan draws our models' own outlines, so it hides the rough block under each one
+    // that has an outline (a model that couldn't make one keeps its block).
+    const drawn = new Set(models.current?.footprints().features.map((f) => f.properties.placeId));
+    const underFootprints = [
+      ...places.filter((p) => drawn.has(p.id)).flatMap(outlines),
+      ...buildingModels.filter((m) => drawn.has(m.placeId)).flatMap((m) => m.hides ?? []),
+    ];
+    for (const id of ["flat-buildings", "flat-building-edges"]) map.setFilter(id, blocksExcept(underFootprints));
     models.current?.light(litPlace?.id ?? null);
   }, [map, places, modelled, litPlace]);
 
@@ -478,6 +504,25 @@ export function CampusMap() {
     if (!fix) return setNotice(noGps());
     if (onCampus(fix.at)) return flyTo(fix.at, 17.8);
     setNotice(`You're ${formatDistance(metresBetween(fix.at, ESUT_CENTER))} from campus, so you're off this map.`);
+  }
+
+  // Picking a kind of place in the key. If none of them is in sight, move the map so they all are:
+  // an empty map after a tap would look broken.
+  function pickGroup(next: Group | null) {
+    setGroup(next);
+    if (!map || !next) return;
+    const these = places.filter((p) => inGroup(p, next));
+    const box = map.getBounds();
+    if (!these.length || these.some((p) => box.contains([p.lng, p.lat]))) return;
+    const lngs = these.map((p) => p.lng);
+    const lats = these.map((p) => p.lat);
+    map.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: 90, bottom: 220, left: 50, right: 50 }, maxZoom: 17.5, duration: reducedMotion() ? 0 : 900 },
+    );
   }
 
   // The flat plan is read straight from above; the 3D map tilts so buildings stand up.
@@ -694,14 +739,6 @@ export function CampusMap() {
               </button>
             </div>
           ) : null}
-          {panel.kind === "none" ? (
-            <div role="group" aria-label="Show only" className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
-              <Chip on={group === null} onClick={() => setGroup(null)} label="All places" />
-              {(Object.keys(groups) as Group[]).map((g) => (
-                <Chip key={g} on={group === g} onClick={() => setGroup(group === g ? null : g)} label={groups[g].label} />
-              ))}
-            </div>
-          ) : null}
           {sharing ? <SharingBar invite={sharing} /> : null}
           {panel.kind === "none" ? (
             <HostBar
@@ -719,39 +756,45 @@ export function CampusMap() {
         </div>
       ) : null}
 
-      {/* Bottom of the map: "I'm lost" and "Show where I am", and one honest line under them. */}
+      {/* Bottom of the map, where thumbs reach: "I'm lost" and "Show where I am", the key that is
+          also the filter, and one honest line. The gaps between them still drag the map. */}
       {panel.kind === "none" && map ? (
-        <>
-          {/* The big friendly way out for a student who doesn't know where they are.
-              Enyioma's "lost" drawing goes here once the final artwork exists. */}
-          <button
-            type="button"
-            onClick={() => open({ kind: "lost" })}
-            className="press absolute bottom-14 left-3 z-10 flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise shadow-lg lg:left-4"
-          >
-            <CircleHelp aria-hidden size={20} />
-            I&apos;m lost
-          </button>
-          <div className="absolute right-3 bottom-14 z-10">
-            <MapButton onClick={locate} label="Show where I am" busy={here.status === "asking"}>
-              <LocateFixed aria-hidden size={22} className={me ? "text-sunrise-ink" : ""} />
-            </MapButton>
+        <div className="pointer-events-none absolute inset-x-3 bottom-2 z-10 flex flex-col gap-2 lg:right-auto lg:left-4 lg:w-96">
+          <div className="flex items-end justify-between">
+            {/* The big friendly way out for a student who doesn't know where they are.
+                Enyioma's "lost" drawing goes here once the final artwork exists. */}
+            <button
+              type="button"
+              onClick={() => open({ kind: "lost" })}
+              className="press pointer-events-auto flex min-h-12 items-center gap-2 rounded-full bg-sunrise px-5 font-semibold text-on-sunrise shadow-lg"
+            >
+              <CircleHelp aria-hidden size={20} />
+              I&apos;m lost
+            </button>
+            <div className="pointer-events-auto">
+              <MapButton onClick={locate} label="Show where I am" busy={here.status === "asking"}>
+                <LocateFixed aria-hidden size={22} className={me ? "text-sunrise-ink" : ""} />
+              </MapButton>
+            </div>
           </div>
-          {/* Honest label: nobody on our team has checked this map yet. When names are hidden
-              because places are crowded, it says how many, and opens the list. */}
+          <PlaceKey group={group} onGroup={pickGroup} className="pointer-events-auto" />
+          {/* Honest label: nobody on our team has checked this map yet. It also says when a kind
+              of place is picked, or when names are hidden because places are crowded. Opens the list. */}
           <button
             type="button"
             onClick={() => open({ kind: "search", query: "", choosingStart: false })}
-            className="absolute bottom-2 left-3 z-10 flex min-h-10 max-w-[calc(100%-4.5rem)] items-center gap-2 rounded-2xl bg-page/90 px-3 py-1 text-left text-sm font-semibold lg:left-4"
+            className="pointer-events-auto flex min-h-10 max-w-[calc(100%-2.25rem)] items-center gap-2 self-start rounded-2xl bg-page/90 px-3 py-1 text-left text-sm font-semibold"
           >
             <span aria-hidden className="size-2 shrink-0 rounded-full bg-sunrise" />
             <span>
-              {crowd && crowd.total > crowd.named
-                ? `Draft map · ${crowd.named} of ${crowd.total} names shown. Zoom in, or tap for the list`
-                : "Draft map, not yet checked on foot"}
+              {group
+                ? `Draft map · Only ${groups[group].label.toLowerCase()} shown. Tap ${pinLook[group].short} again for all`
+                : crowd && crowd.total > crowd.named
+                  ? `Draft map · ${crowd.named} of ${crowd.total} names shown. Zoom in, or tap for the list`
+                  : "Draft map, not yet checked on foot"}
             </span>
           </button>
-        </>
+        </div>
       ) : null}
 
       <SideMenu
@@ -811,7 +854,7 @@ export function CampusMap() {
           start={panel.query}
           choosingStart={panel.choosingStart}
           group={group}
-          onGroup={setGroup}
+          onGroup={pickGroup}
           onPick={(place) => {
             if (panel.choosingStart && trip) void plan(trip.to, { name: place.name, at: placePoint(place) });
             else show(place);
@@ -955,19 +998,6 @@ function noGps(): string {
   return gps.get().status === "denied"
     ? "Location is turned off for this app. Allow it in your browser's site settings."
     : "Your phone couldn't find where you are. Check that location is on, and try again outside.";
-}
-
-function Chip({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold shadow-md ${on ? "bg-sunrise text-on-sunrise" : "bg-surface text-ink ring-1 ring-line"}`}
-    >
-      {label}
-    </button>
-  );
 }
 
 function MapButton({
